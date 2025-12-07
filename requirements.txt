@@ -1,0 +1,16 @@
+# Database dependencies for EcoBasket
+sqlalchemy>=2.0.0
+psycopg2-binary>=2.9.0  # PostgreSQL adapter (optional, for production)
+
+# Web framework
+flask>=3.0.0
+flask-sqlalchemy>=3.1.0
+flask-cors>=4.0.0
+flask-migrate>=4.0.0
+
+# Authentication
+werkzeug>=3.0.0  # For password hashing
+
+# Utilities
+python-dotenv>=1.0.0
+

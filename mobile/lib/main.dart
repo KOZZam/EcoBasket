@@ -42,7 +42,7 @@ class EcoBasketApp extends StatelessWidget {
             backgroundColor: Color(0xFF4CAF50),
             foregroundColor: Colors.white,
           ),
-          cardTheme: CardTheme(
+          cardTheme: CardThemeData(
             elevation: 2,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -53,7 +53,7 @@ class EcoBasketApp extends StatelessWidget {
         routes: {
           '/home': (context) => const HomeScreen(),
           '/scanner': (context) => const ScannerScreen(),
-          '/product': (context) => const ProductDetailScreen(),
+          // '/product': (context) => const ProductDetailScreen(), // Removed - navigated directly with data
           '/cart': (context) => const CartScreen(),
           '/profile': (context) => const ProfileScreen(),
         },

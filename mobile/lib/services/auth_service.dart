@@ -12,32 +12,36 @@ class AuthService extends ChangeNotifier {
   bool get isAuthenticated => _currentUser != null;
 
   Future<bool> login(String email) async {
-    _isLoading = true;
-    notifyListeners();
+  _isLoading = true;
+  notifyListeners();
 
-    try {
-      // In a real app, you'd have a login endpoint
-      // For now, we'll create a user if they don't exist
+  try {
+    final apiService = ApiService();
+    
+    // Search for user by email
+    final user = await apiService.getUserByEmail(email);
+    
+    if (user != null) {
+      // User found - store their ID and load user data
       final prefs = await SharedPreferences.getInstance();
-      final userId = prefs.getInt('user_id');
-
-      if (userId != null) {
-        final apiService = ApiService();
-        _currentUser = await apiService.getUser(userId);
-        _isLoading = false;
-        notifyListeners();
-        return true;
-      }
-
+      await prefs.setInt('user_id', user.id);
+      _currentUser = user;
       _isLoading = false;
       notifyListeners();
-      return false;
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      return false;
+      return true;
     }
+
+    // User not found
+    _isLoading = false;
+    notifyListeners();
+    return false;
+  } catch (e) {
+    debugPrint('Login error: $e');
+    _isLoading = false;
+    notifyListeners();
+    return false;
   }
+}
 
   Future<bool> register(Map<String, dynamic> userData) async {
     _isLoading = true;

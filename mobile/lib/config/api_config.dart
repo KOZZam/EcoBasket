@@ -1,4 +1,5 @@
 /// API Configuration
+
 /// 
 /// Update the baseUrl based on your development environment:
 /// 
@@ -11,7 +12,7 @@
 /// - Windows: Run `ipconfig` in command prompt
 class ApiConfig {
   // Change this to match your backend URL
-  static const String baseUrl = 'http://localhost:5000/api';
+  static const String baseUrl = 'http://localhost:5001/api';
   
   // For Android Emulator, uncomment the line below:
   // static const String baseUrl = 'http://10.0.2.2:5000/api';

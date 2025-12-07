@@ -104,35 +104,11 @@ class _ScannerScreenState extends State<ScannerScreen> {
         title: const Text('Scan Product'),
         actions: [
           IconButton(
-            icon: ValueListenableBuilder(
-              valueListenable: controller.torchState,
-              builder: (context, state, child) {
-                switch (state) {
-                  case TorchState.off:
-                    return const Icon(Icons.flash_off, color: Colors.white);
-                  case TorchState.on:
-                    return const Icon(Icons.flash_on, color: Colors.white);
-                  case TorchState.auto:
-                    return const Icon(Icons.flash_auto, color: Colors.white);
-                  case TorchState.unavailable:
-                    return const SizedBox.shrink();
-                }
-              },
-            ),
+            icon: const Icon(Icons.flash_on, color: Colors.white),
             onPressed: () => controller.toggleTorch(),
           ),
           IconButton(
-            icon: ValueListenableBuilder(
-              valueListenable: controller.cameraFacingState,
-              builder: (context, state, child) {
-                switch (state) {
-                  case CameraFacing.front:
-                    return const Icon(Icons.camera_front);
-                  case CameraFacing.back:
-                    return const Icon(Icons.camera_rear);
-                }
-              },
-            ),
+            icon: const Icon(Icons.camera_rear, color: Colors.white),
             onPressed: () => controller.switchCamera(),
           ),
         ],

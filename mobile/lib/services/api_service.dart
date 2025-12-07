@@ -48,6 +48,24 @@ class ApiService extends ChangeNotifier {
     }
   }
 
+Future<User?> getUserByEmail(String email) async {
+  try {
+    final response = await http.get(
+  Uri.parse(_url('/users/email/${Uri.encodeComponent(email)}'))
+);
+    if (response.statusCode == 200) {
+      return User.fromJson(jsonDecode(response.body));
+    } else if (response.statusCode == 404) {
+      return null; // User not found
+    } else {
+      throw Exception('Failed to get user: ${response.body}');
+    }
+  } catch (e) {
+    debugPrint('Error getting user by email: $e');
+    return null;
+  }
+}
+
   Future<User> updateUser(int userId, Map<String, dynamic> userData) async {
     final response = await http.put(
       Uri.parse(_url('/users/$userId')),

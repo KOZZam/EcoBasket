@@ -66,7 +66,15 @@ def register_routes(app):
             'user_id': user_id,
             'total_impact': float(user.impact) if user.impact else 0
         }), 200
-    
+
+    @api.route('/users/email/<email>', methods=['GET'])
+    def get_user_by_email(email):
+        """Get user by email"""
+        user = UserService.get_user_by_email(email)
+        if not user:
+            return jsonify({'error': 'User not found'}), 404
+        return jsonify(user.to_dict()), 200
+
     # Product routes
     @api.route('/products/barcode/<barcode>', methods=['GET'])
     def get_product_by_barcode(barcode):

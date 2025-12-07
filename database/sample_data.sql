@@ -1,6 +1,14 @@
 -- Sample data for EcoBasket database
 -- This file contains example data for testing and development
 
+-- Sample users for testing
+INSERT OR IGNORE INTO users (first_name, last_name, email, street, city, region, country, birth_date, impact) VALUES
+('Alice', 'Johnson', 'alice.johnson@example.com', '123 Main St', 'San Francisco', 'California', 'USA', '1990-05-15', 0),
+('Bob', 'Smith', 'bob.smith@example.com', '456 Oak Ave', 'New York', 'New York', 'USA', '1985-08-22', 0),
+('Emma', 'Williams', 'emma.williams@example.com', '789 Pine Rd', 'London', 'Greater London', 'UK', '1992-03-10', 0),
+('David', 'Brown', 'david.brown@example.com', '321 Elm St', 'Toronto', 'Ontario', 'Canada', '1988-11-30', 0),
+('Sarah', 'Davis', 'sarah.davis@example.com', '654 Maple Dr', 'Sydney', 'New South Wales', 'Australia', '1995-07-04', 0);
+
 -- Sample manufacturers
 INSERT OR IGNORE INTO manufacturers (manufacturer_name, manufacturer_country) VALUES
 ('EcoBrand Inc', 'USA'),

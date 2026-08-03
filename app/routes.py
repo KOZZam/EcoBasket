@@ -1,5 +1,5 @@
 """
-API Routes for EcoBasket
+API Routes for EcoBasket - достает информацию из базы данных и предоставляет ее через REST API. Найти клиента по ID, его корзину, историю и т,д
 """
 from flask import Blueprint, request, jsonify
 from app.database import db, User, Product, Cart, CartItem, SustainableAlternative, ScanHistory

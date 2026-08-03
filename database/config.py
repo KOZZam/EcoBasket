@@ -6,10 +6,10 @@ import os
 from pathlib import Path
 
 # Database configuration
-DATABASE_CONFIG = {
+DATABASE_CONFIG = { #использует разные датабазы в зависимости от окружения (development, production, test)
     'development': {
         'type': 'sqlite',
-        'database': str(Path(__file__).parent.parent / 'data' / 'ecobasket.db'),
+        'database': str(Path(__file__).parent.parent / 'data' / 'ecobasket.db'), #TO-DO: change so that in case of location change the code can remain intact 
         'echo': True  # Log SQL queries
     },
     'production': {
@@ -23,12 +23,12 @@ DATABASE_CONFIG = {
     },
     'test': {
         'type': 'sqlite',
-        'database': ':memory:',  # In-memory database for testing
+        'database': ':memory:',  # In-memory database for testing, запустил тест - есть база, закрыл тест - база удалена 
         'echo': False
     }
 }
 
-def get_database_url(environment='development'):
+def get_database_url(environment='development'): #функция возвращает URL базы данных в зависимости от окружения (development, production, test)
     """Get database URL for the specified environment"""
     config = DATABASE_CONFIG.get(environment, DATABASE_CONFIG['development'])
     

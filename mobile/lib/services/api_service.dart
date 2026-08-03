@@ -10,7 +10,7 @@ class ApiService extends ChangeNotifier {
   static const String baseUrl = ApiConfig.baseUrl;
   
   // Helper method to get full URL
-  String _url(String endpoint) => '$baseUrl$endpoint';
+  String _url(String endpoint) => '$baseUrl$endpoint'; //взывает к ендпоинту на сервере, например, /users или /products 
 
   // Health Check
   Future<bool> checkHealth() async {

@@ -16,8 +16,10 @@ __pycache__/
 *.so
 .Python
 venv/
+.venv/
 env/
 ENV/
+*.pyc
 
 # Node.js
 node_modules/
@@ -36,6 +38,11 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 
+# Node
+node_modules/
 
+# Flutter
+.dart_tool/
+build/
 
 

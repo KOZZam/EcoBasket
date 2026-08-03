@@ -1,6 +1,7 @@
 """
-Database initialization and models
+Database initialization and models - создает таблицы в базе данных для хранения инфы о пользователях, производителях, продуктах, корзинах и истории сканирования.
 """
+import string
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import event
 from datetime import datetime
@@ -11,7 +12,7 @@ def init_db():
     """Initialize database tables"""
     db.create_all()
 
-# Models
+# Models - создает модели с описанием каждого класса данных (пользователь, продукт, производитель, корзина и т.д.) и их полей, а также методов для преобразования в словарь.
 class User(db.Model):
     __tablename__ = 'users'
     
@@ -24,7 +25,7 @@ class User(db.Model):
     region = db.Column(db.String(100))
     country = db.Column(db.String(100))
     birth_date = db.Column(db.Date)
-    impact = db.Column(db.Numeric(10, 2), default=0)
+    impact = db.Column(db.Numeric(10, 2), default=0) #TO_DO: где это поле обновляется? Оно же должно накапливаться при сканировании  
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -51,9 +52,9 @@ class Manufacturer(db.Model):
     __tablename__ = 'manufacturers'
     
     id = db.Column(db.Integer, primary_key=True)
-    manufacturer_name = db.Column(db.String(255), unique=True, nullable=False)
-    manufacturer_country = db.Column(db.String(100))
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    manufacturer_name = db.Column(db.String(255), unique=True, nullable=False) #OFF: brands
+    manufacturer_country = db.Column(db.String(100)) #OFF: might be from "product - полное описание продукта"
+    created_at = db.Column(db.DateTime, default=datetime.utcnow) 
     
     # Relationships
     products = db.relationship('Product', backref='manufacturer', lazy=True)
@@ -69,17 +70,22 @@ class Product(db.Model):
     __tablename__ = 'products'
     
     id = db.Column(db.Integer, primary_key=True)
-    product_name = db.Column(db.String(255), nullable=False)
+    product_name = db.Column(db.String(255), nullable=False) #OFF: product_name 
     bar_code = db.Column(db.String(50), unique=True, nullable=False)
-    volume = db.Column(db.String(50))
-    prod_made_of = db.Column(db.Text)
-    product_label = db.Column(db.String(100))
+    volume = db.Column(db.String(50)) #TO-DO: разделить на числовое значение и единицу измерения, чтобы можно было сравнивать продукты по объему OFF: quantity
+    prod_made_of = db.Column(db.Text) #OFF: ingredients 
+    product_label = db.Column(db.String(100)) #TO-DO: сделать отдельную таблицу с типами этикеток и связать с продуктами, чтобы можно было фильтровать продукты по этикеткам, OFF: labels_tags
     packaging_material = db.Column(db.String(100))
     product_emissions = db.Column(db.Numeric(10, 2), nullable=False)
-    cat_name = db.Column(db.String(100))
+    cat_name = db.Column(db.String(100)) #OFF: categories_tags
     manufacturer_id = db.Column(db.Integer, db.ForeignKey('manufacturers.id'))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # To add in our fomatting, from OFF: 
+    # nutriscore_grade: string;     // Оценка пищевой ценности от "a" (хорошо) до "e" (плохо)
+    # nova_group: number;           // Степень обработки продукта (от 1 до 4, где 4 - ультра-обработанные)
+    # ecoscore_grade: string;       // Экологический след (от "a" до "e")
     
     # Relationships
     cart_items = db.relationship('CartItem', backref='product', lazy=True)

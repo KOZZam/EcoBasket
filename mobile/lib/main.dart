@@ -12,7 +12,7 @@ import 'screens/profile_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const EcoBasketApp());
+  runApp(const EcoBasketApp()); //Некоторые плагины (например, SharedPreferences) требуют, чтобы движок Flutter уже был инициализирован. Если убрать эту строку, при раннем обращении к SharedPreferences можно получить ошибку.
 }
 
 class EcoBasketApp extends StatelessWidget {
@@ -22,13 +22,13 @@ class EcoBasketApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthService()),
+        ChangeNotifierProvider(create: (_) => AuthService()), // AuthService - хранит информацию о пользователе и состояние работы с сервером, Provider - способ управления состоянием вo Flutter, 
         ChangeNotifierProvider(create: (_) => ApiService()),
       ],
-      child: MaterialApp(
+      child: MaterialApp( // MaterialApp - основной виджет приложения, который управляет навигацией и темой
         title: 'EcoBasket',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
+        theme: ThemeData( //цветовая схема приложения, шрифты, стили кнопок и т.д.
           primarySwatch: Colors.green,
           primaryColor: const Color(0xFF4CAF50),
           colorScheme: ColorScheme.fromSeed(
@@ -49,7 +49,7 @@ class EcoBasketApp extends StatelessWidget {
             ),
           ),
         ),
-        home: const AuthWrapper(),
+        home: const AuthWrapper(), // AuthWrapper - проверяет, авторизован ли пользователь, и перенаправляет его на соответствующий экран (HomeScreen или LoginScreen)
         routes: {
           '/home': (context) => const HomeScreen(),
           '/scanner': (context) => const ScannerScreen(),
@@ -89,7 +89,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
     
     if (_isLoggedIn && mounted) {
       final authService = Provider.of<AuthService>(context, listen: false);
-      await authService.loadUser(userId!);
+      await authService.loadUser(userId!); //Прогружает данные пользователя из SharedPreferences при запуске приложения, если пользователь уже авторизован.
     }
   }
 

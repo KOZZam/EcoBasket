@@ -1,10 +1,11 @@
 """
 Business logic services for EcoBasket
+Бизнес-логика для EcoBasket - корзина, пользователь, продукты, история сканирования и т.д.
 """
 from app.database import db
 from app.models import (
     User, Product, Cart, CartItem, SustainableAlternative, 
-    ScanHistory, Manufacturer
+    ScanHistory
 )
 from sqlalchemy import func
 from datetime import datetime
@@ -14,21 +15,36 @@ class ProductService:
     def get_product_by_barcode(barcode):
         """Get product by barcode"""
         return Product.query.filter_by(bar_code=barcode).first()
-    
+
+
     @staticmethod
     def get_sustainable_alternatives(product_id):
         """Get sustainable alternatives for a product"""
         alternatives = SustainableAlternative.query.filter_by(
             original_product_id=product_id
         ).all()
+
         return [alt.to_dict() for alt in alternatives]
-    
+
+
     @staticmethod
     def search_products(query, limit=20):
         """Search products by name"""
         return Product.query.filter(
             Product.product_name.ilike(f'%{query}%')
         ).limit(limit).all()
+
+
+    @staticmethod
+    def import_from_open_food_facts(barcode):
+        """
+        Import product from OpenFoodFacts.
+        Uses central importer from product_service.py
+        """
+
+        from app.product_service import import_product_from_off
+
+        return import_product_from_off(barcode)
 
 class CartService:
     @staticmethod

@@ -1,5 +1,6 @@
 """
 API Routes for EcoBasket - достает информацию из базы данных и предоставляет ее через REST API. Найти клиента по ID, его корзину, историю и т,д
+Принимает запросы и возвращает ответы.
 """
 from flask import Blueprint, request, jsonify
 from app.database import db, User, Product, Cart, CartItem, SustainableAlternative, ScanHistory
@@ -81,7 +82,12 @@ def register_routes(app):
         """Get product by barcode"""
         product = ProductService.get_product_by_barcode(barcode)
         if not product:
+            from app.product_service import import_product_from_off
+            product = import_product_from_off(barcode)
+        
+        if not product:
             return jsonify({'error': 'Product not found'}), 404
+
         return jsonify(product.to_dict(include_manufacturer=True)), 200
     
     @api.route('/products/<int:product_id>', methods=['GET'])
@@ -220,25 +226,39 @@ def register_routes(app):
             data = request.get_json()
             barcode = data.get('barcode')
             user_id = data.get('user_id')
-            
+
             if not barcode:
                 return jsonify({'error': 'barcode is required'}), 400
-            
+
+            # 1. Search local database
             product = ProductService.get_product_by_barcode(barcode)
+
+            # 2. Import from OpenFoodFacts if missing
+            if not product:
+                from app.product_service import import_product_from_off
+
+                product = import_product_from_off(barcode)
+
             if not product:
                 return jsonify({'error': 'Product not found'}), 404
-            
-            # Record scan if user_id provided
+
+            # Record scan
             if user_id:
-                ScanService.record_scan(user_id, product.id, barcode, added_to_cart=False)
-            
-            # Get alternatives
+                ScanService.record_scan(
+                    user_id,
+                    product.id,
+                    barcode,
+                    added_to_cart=False
+                )
+
+            # Get sustainable alternatives
             alternatives = ProductService.get_sustainable_alternatives(product.id)
-            
+
             return jsonify({
                 'product': product.to_dict(include_manufacturer=True),
                 'alternatives': alternatives
             }), 200
+
         except Exception as e:
             return jsonify({'error': str(e)}), 500
     

@@ -1,4 +1,4 @@
-# open_food_facts.py 
+# open_food_facts.py
 
 import requests
 
@@ -30,4 +30,11 @@ def get_product_from_off(barcode):
     if data.get("status") != 1:
         return None
 
-    return data["product"]
+    product = data["product"]
+
+    print("AVAILABLE OFF FIELDS:")
+
+    for key, value in product.items():
+        print(key, "=", value)
+
+    return product

@@ -207,8 +207,8 @@ class ScannerOverlay extends CustomPainter {
     canvas.drawPath(overlayPath, Paint()..color = Colors.black54);
 
     // Draw corner brackets
-    final cornerLength = 30.0;
-    final cornerWidth = 4.0;
+    const cornerLength = 30.0;
+    const cornerWidth = 4.0;
     final cornerPaint = Paint()
       ..color = Colors.white
       ..style = PaintingStyle.stroke

@@ -81,6 +81,10 @@ class Product(db.Model):
     manufacturer_id = db.Column(db.Integer, db.ForeignKey('manufacturers.id'))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    image_url = db.Column(db.String(500))
+    nutriscore = db.Column(db.String(10))
+    ecoscore = db.Column(db.String(10))
+    ecoscore_score = db.Column(db.Float)
     
     # To add in our fomatting, from OFF: 
     # nutriscore_grade: string;     // Оценка пищевой ценности от "a" (хорошо) до "e" (плохо)

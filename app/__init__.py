@@ -3,8 +3,11 @@ EcoBasket Flask Application
 """
 from flask import Flask
 from flask_cors import CORS
+from flask_migrate import Migrate
 from app.database import db, init_db
 from app.routes import register_routes
+
+migrate = Migrate()
 
 def create_app(config_name='development'): #создаёт и настраивает приложение Flask
     """Create and configure the Flask application"""
@@ -25,6 +28,7 @@ def create_app(config_name='development'): #создаёт и настраива
     
     # Initialize database
     db.init_app(app) #"Работай именно с этим Flask-приложением." 
+    migrate.init_app(app, db)
     
     # Register routes
     register_routes(app) #Именно здесь приложение начинает знать, что существует GET /products; POST /scan; GET /basket, или любые другие эндпоинты

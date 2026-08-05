@@ -96,20 +96,20 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 const SizedBox(height: 60),
                 // Logo/Icon
-                Icon(
+                const Icon(
                   Icons.eco,
                   size: 80,
-                  color: const Color(0xFF4CAF50),
+                  color: Color(0xFF4CAF50),
                 ),
                 const SizedBox(height: 24),
                 // Title
-                Text(
+                const Text(
                   'EcoBasket',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF4CAF50),
+                    color: Color(0xFF4CAF50),
                   ),
                 ),
                 const SizedBox(height: 8),

@@ -250,7 +250,7 @@ class _CartScreenState extends State<CartScreen> {
                                   MaterialPageRoute(
                                     builder: (context) => ProductDetailScreen(
                                       product: item.product!,
-                                      alternatives: [],
+                                      alternatives: const [],
                                     ),
                                   ),
                                 );

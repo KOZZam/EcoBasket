@@ -1,5 +1,3 @@
-# open_food_facts.py
-
 import requests
 
 OFF_URL = "https://world.openfoodfacts.org/api/v2/product/"
@@ -10,7 +8,6 @@ HEADERS = {
 
 
 def get_product_from_off(barcode):
-
     url = f"{OFF_URL}{barcode}.json"
 
     response = requests.get(
@@ -32,9 +29,11 @@ def get_product_from_off(barcode):
 
     product = data["product"]
 
-    print("AVAILABLE OFF FIELDS:")
+    print("\n===== AVAILABLE OFF FIELDS =====")
 
-    for key, value in product.items():
-        print(key, "=", value)
+    for key in sorted(product.keys()):
+        print(f"{key}: {product[key]}")
+
+    print("===== END =====\n")
 
     return product

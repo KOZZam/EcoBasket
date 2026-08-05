@@ -1,4 +1,5 @@
 /// API Configuration
+library;
 
 /// 
 /// Update the baseUrl based on your development environment:

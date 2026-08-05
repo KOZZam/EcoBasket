@@ -34,6 +34,10 @@ CREATE TABLE IF NOT EXISTS products (
     prod_made_of TEXT,  -- What the product is made of
     product_label VARCHAR(100),  -- Labels like organic, fair trade, etc.
     packaging_material VARCHAR(100),  -- Packaging material type
+    image_url VARCHAR(500),
+    nutriscore VARCHAR(10),
+    ecoscore VARCHAR(10),
+    ecoscore_score DECIMAL(10,2),
     product_emissions DECIMAL(10, 2) NOT NULL,  -- Carbon footprint in CO2 equivalent
     cat_name VARCHAR(100),  -- Category name
     manufacturer_id INTEGER,

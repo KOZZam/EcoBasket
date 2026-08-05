@@ -260,7 +260,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                       MaterialPageRoute(
                                         builder: (context) => ProductDetailScreen(
                                           product: alt.alternativeProduct!,
-                                          alternatives: [],
+                                          alternatives: const [],
                                         ),
                                       ),
                                     );

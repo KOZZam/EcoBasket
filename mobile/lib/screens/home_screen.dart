@@ -379,8 +379,8 @@ class _HomeTabState extends State<HomeTab> {
           Container(
             width: 32,
             height: 32,
-            decoration: BoxDecoration(
-              color: const Color(0xFF4CAF50),
+            decoration: const BoxDecoration(
+              color: Color(0xFF4CAF50),
               shape: BoxShape.circle,
             ),
             child: Center(

@@ -54,9 +54,7 @@ class OpenFoodFactsService {
     final http.Response response;
     try {
       response = await _client.get(productUri(code), headers: {
-        // Browsers don't let pages set User-Agent; Open Food Facts accepts
-        // X-User-Agent from web apps instead.
-        (kIsWeb ? 'X-User-Agent' : 'User-Agent'): ApiConfig.userAgent,
+        ..._headers,
         ...ApiConfig.offStagingAuth,
       }).timeout(ApiConfig.timeout);
     } on TimeoutException {
@@ -95,5 +93,93 @@ class OpenFoodFactsService {
     return product;
   }
 
+  Map<String, String> get _headers => {
+        // Browsers don't let pages set User-Agent; Open Food Facts accepts
+        // X-User-Agent from web apps instead.
+        (kIsWeb ? 'X-User-Agent' : 'User-Agent'): ApiConfig.userAgent,
+      };
+
+  Uri searchUri(String query) => Uri.parse(ApiConfig.searchUrl).replace(
+        queryParameters: {
+          'q': query,
+          'page_size': '20',
+          'fields': 'code,product_name,brands,image_front_url',
+        },
+      );
+
+  /// Finds products by name. Results have no score: open one with [lookUp].
+  /// Throws a [LookupException] when the search fails.
+  Future<List<SearchHit>> search(String query) async {
+    final text = query.trim();
+    if (text.isEmpty) return const [];
+
+    final http.Response response;
+    try {
+      response = await _client
+          .get(searchUri(text), headers: _headers)
+          .timeout(ApiConfig.timeout);
+    } on TimeoutException {
+      throw const NoConnection();
+    } on http.ClientException {
+      throw const NoConnection();
+    }
+    if (response.statusCode == 429) throw const TooManyRequests();
+    if (response.statusCode != 200) {
+      throw LookupFailed('HTTP ${response.statusCode}');
+    }
+    final Object? body;
+    try {
+      body = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      throw const LookupFailed('Response is not JSON');
+    }
+    final hits = body is Map<String, dynamic> ? body['hits'] : null;
+    if (hits is! List) throw const LookupFailed('Unexpected response');
+    return [
+      for (final hit in hits)
+        if (hit is Map<String, dynamic>) SearchHit.fromJson(hit),
+    ].whereType<SearchHit>().toList();
+  }
+
   void close() => _client.close();
+}
+
+/// One search result: enough to list it, not its score.
+class SearchHit {
+  final String barcode;
+  final String name;
+  final String? brand;
+  final String? imageUrl;
+
+  const SearchHit(
+      {required this.barcode, required this.name, this.brand, this.imageUrl});
+
+  /// Null when the hit has no barcode or name.
+  static SearchHit? fromJson(Map<String, dynamic> json) {
+    final code = json['code'];
+    final name = json['product_name'];
+    if (code is! String || code.isEmpty) return null;
+    if (name is! String || name.trim().isEmpty) return null;
+    final image = json['image_front_url'];
+    return SearchHit(
+      barcode: code,
+      name: name.trim(),
+      brand: _brand(json['brands']),
+      imageUrl: image is String && image.isNotEmpty ? image : null,
+    );
+  }
+
+  /// Brands come as tags like "xx:edeka" and "xx:Edeka Bio My Veggie".
+  /// Shows the first one with capitals, as it was typed, else the first.
+  static String? _brand(Object? brands) {
+    final names = [
+      if (brands is List)
+        for (final b in brands)
+          if (b is String && b.isNotEmpty) b.substring(b.indexOf(':') + 1),
+      if (brands is String && brands.isNotEmpty) brands.split(',').first,
+    ].map((b) => b.trim()).where((b) => b.isNotEmpty).toList();
+    if (names.isEmpty) return null;
+    return names.firstWhere((b) => b != b.toLowerCase(),
+        orElse: () => names.first);
+  }
 }

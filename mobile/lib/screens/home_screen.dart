@@ -3,12 +3,17 @@ import 'package:provider/provider.dart';
 
 import '../models/basket.dart';
 import '../services/basket_store.dart';
-import 'cart_screen.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_nav_bar.dart';
+import '../widgets/basket_counter.dart';
+import '../widgets/clouds.dart';
 import 'history_screen.dart';
 import 'my_carts_screen.dart';
 import 'profile_screen.dart';
 import 'scanner_screen.dart';
+import 'search_screen.dart';
 
+/// The app shell: four places plus the scanner, reached from the flat bar.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -17,145 +22,108 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _selectedIndex = 0;
+  NavTab _tab = NavTab.home;
 
-  static const _screens = [HomeTab(), CartScreen(), ProfileScreen()];
+  static const _pages = {
+    NavTab.carts: MyCartsScreen(),
+    NavTab.search: SearchScreen(),
+    NavTab.home: HomeTab(),
+    NavTab.settings: ProfileScreen(),
+  };
+
+  void _select(NavTab tab) {
+    if (tab == NavTab.scan) {
+      openScanner(context);
+    } else {
+      setState(() => _tab = tab);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final basketCount = context.watch<BasketStore>().basketCount;
+    final pages = _pages.keys.toList();
     return Scaffold(
-      body: IndexedStack(index: _selectedIndex, children: _screens),
-      // Task 3.2 replaces this with the flat Figma bar, Search included (D7).
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: (index) => setState(() => _selectedIndex = index),
-        selectedItemColor: const Color(0xFF4CAF50),
-        unselectedItemColor: Colors.grey,
-        items: [
-          const BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(
-            icon: Badge(
-              isLabelVisible: basketCount > 0,
-              label: Text('$basketCount'),
-              child: const Icon(Icons.shopping_basket),
-            ),
-            label: 'Basket',
-          ),
-          const BottomNavigationBarItem(
-              icon: Icon(Icons.settings), label: 'Settings'),
-        ],
+      extendBody: true,
+      body: IndexedStack(
+        index: pages.indexOf(_tab),
+        children: _pages.values.toList(),
       ),
-      floatingActionButton: _selectedIndex == 0
-          ? FloatingActionButton.extended(
-              onPressed: () => openScanner(context),
-              backgroundColor: const Color(0xFF4CAF50),
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.qr_code_scanner),
-              label: const Text('Scan product'),
-            )
-          : null,
+      bottomNavigationBar: AppNavBar(current: _tab, onTap: _select),
     );
   }
 }
 
-void openScanner(BuildContext context) => Navigator.push(
-    context, MaterialPageRoute(builder: (_) => const ScannerScreen()));
+void openScanner(BuildContext context) => openScannerRoute(context);
 
+/// Home (Figma 3, "Your foodprint"). The clouds show the share of products
+/// rated A+, A or B in saved baskets, instead of kg CO₂e (decision D5).
 class HomeTab extends StatelessWidget {
   const HomeTab({super.key});
 
   @override
   Widget build(BuildContext context) {
     final stats = context.watch<BasketStore>().choiceStats();
+    final empty = stats.allTime.rated == 0;
 
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(16.0),
-        children: [
-          const Text(
-            'Your foodprint',
-            style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Share of products rated A or B in the baskets you saved',
-            style: TextStyle(fontSize: 15, color: Colors.grey[700]),
-          ),
-          const SizedBox(height: 16),
-          if (stats.allTime.rated == 0)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(20.0),
-                child: Text(
-                  'Scan products, add them to your basket and save it after '
-                  'shopping. Your share of good choices appears here.',
-                  style: TextStyle(fontSize: 16),
-                ),
-              ),
-            )
-          else
-            Row(
-              children: [
-                Expanded(child: _ShareCard('This month', stats.thisMonth)),
-                const SizedBox(width: 8),
-                Expanded(child: _ShareCard('This year', stats.thisYear)),
-                const SizedBox(width: 8),
-                Expanded(child: _ShareCard('Since start', stats.allTime)),
-              ],
-            ),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: _ActionCard(
-                  icon: Icons.history,
-                  title: 'Scan history',
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const HistoryScreen())),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _ActionCard(
-                  icon: Icons.receipt_long,
-                  title: 'My carts',
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const MyCartsScreen())),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 80),
-        ],
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [AppColors.skyTop, AppColors.sky, AppColors.sky],
+          stops: [0, 0.18, 1],
+        ),
       ),
-    );
-  }
-}
-
-class _ShareCard extends StatelessWidget {
-  const _ShareCard(this.title, this.summary);
-
-  final String title;
-  final BasketSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-        child: Column(
+      child: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
           children: [
+            const Align(
+                alignment: Alignment.centerRight, child: BasketCounter()),
+            const SizedBox(height: 8),
+            const Text('Your foodprint',
+                style: AppText.title, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
             Text(
-              summary.goodSharePercent ?? '–',
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF0C1739),
+              empty
+                  ? 'Scan products, add them to your basket and save it after '
+                      'shopping. Here you\'ll see how many of them were good '
+                      'choices.'
+                  : 'Good choices (rated A or B) in the baskets you saved:',
+              style: AppText.label,
+            ),
+            const SizedBox(height: 12),
+            _CloudFigure(
+              summary: stats.allTime,
+              caption: 'Since you started',
+              color: AppColors.cloudDark,
+              big: true,
+              alignment: Alignment.centerRight,
+            ),
+            _CloudFigure(
+              summary: stats.thisYear,
+              caption: 'This year',
+              color: AppColors.cloudMid,
+              alignment: Alignment.centerLeft,
+            ),
+            _CloudFigure(
+              summary: stats.thisMonth,
+              caption: 'This month',
+              color: AppColors.white,
+              alignment: Alignment.centerRight,
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: TextButton(
+                onPressed: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const HistoryScreen())),
+                child: Text('Scan history',
+                    style: AppText.label.copyWith(
+                        color: AppColors.muted,
+                        decoration: TextDecoration.underline)),
               ),
             ),
-            const SizedBox(height: 4),
-            Text(title, textAlign: TextAlign.center),
           ],
         ),
       ),
@@ -163,30 +131,53 @@ class _ShareCard extends StatelessWidget {
   }
 }
 
-class _ActionCard extends StatelessWidget {
-  const _ActionCard(
-      {required this.icon, required this.title, required this.onTap});
+class _CloudFigure extends StatelessWidget {
+  const _CloudFigure({
+    required this.summary,
+    required this.caption,
+    required this.color,
+    required this.alignment,
+    this.big = false,
+  });
 
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
+  final BasketSummary summary;
+  final String caption;
+  final Color color;
+  final Alignment alignment;
+  final bool big;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            children: [
-              Icon(icon, size: 36, color: const Color(0xFF0C1739)),
-              const SizedBox(height: 8),
-              Text(title,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                  textAlign: TextAlign.center),
-            ],
+    final value = summary.goodSharePercent ?? '–';
+    return Align(
+      alignment: alignment,
+      child: FractionallySizedBox(
+        widthFactor: big ? 0.95 : 0.8,
+        child: AspectRatio(
+          aspectRatio: big ? 1.9 : 2.3,
+          child: Semantics(
+            label: '$caption: $value good choices',
+            excludeSemantics: true,
+            child: Cloud(
+              color: color,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 8),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    FittedBox(
+                      child: Text(value,
+                          style: TextStyle(
+                              fontFamily: AppText.body,
+                              fontWeight: FontWeight.w700,
+                              fontSize: big ? 44 : 34,
+                              color: AppColors.navy)),
+                    ),
+                    Text(caption, style: AppText.label),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

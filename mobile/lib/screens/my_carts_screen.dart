@@ -4,11 +4,15 @@ import 'package:provider/provider.dart';
 
 import '../models/basket.dart';
 import '../services/basket_store.dart';
+import '../theme/app_theme.dart';
+import '../widgets/basket_counter.dart';
 import '../widgets/basket_summary_view.dart';
-import '../widgets/green_score_badge.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/product_image.dart';
+import '../widgets/product_tile.dart';
 import 'product_detail_screen.dart';
 
-/// Carts saved on the phone (Figma 9). Task 3.6 restyles it.
+/// Carts saved on the phone (Figma 9).
 class MyCartsScreen extends StatelessWidget {
   const MyCartsScreen({super.key});
 
@@ -16,24 +20,37 @@ class MyCartsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final carts = context.watch<BasketStore>().savedCarts;
     return Scaffold(
-      appBar: AppBar(title: const Text('My carts')),
-      body: carts.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'No saved carts yet. Save your basket after shopping to '
-                  'see it here.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16),
-                ),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 8, 20, 8),
+              child: Row(
+                children: [
+                  Text('My carts', style: AppText.title),
+                  Spacer(),
+                  BasketCounter(),
+                ],
               ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: carts.length,
-              itemBuilder: (context, i) => _CartCard(carts[i]),
             ),
+            Expanded(
+              child: carts.isEmpty
+                  ? const EmptyState(
+                      title: 'No saved carts yet',
+                      message: 'Open your basket and tap Finish shopping '
+                          'after you shop. Your carts appear here.',
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+                      itemCount: carts.length,
+                      itemBuilder: (context, i) => _CartRow(carts[i]),
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -43,38 +60,71 @@ String cartTitle(SavedCart cart) {
   return cart.shopName == null ? date : '$date at ${cart.shopName}';
 }
 
-class _CartCard extends StatelessWidget {
-  const _CartCard(this.cart);
+class _CartRow extends StatelessWidget {
+  const _CartRow(this.cart);
 
   final SavedCart cart;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+    final summary = cart.summary;
+    final count = cart.items.fold(0, (sum, i) => sum + i.quantity);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         onTap: () => Navigator.push(context,
             MaterialPageRoute(builder: (_) => SavedCartScreen(cart: cart))),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(cartTitle(cart),
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              BasketSummaryView(cart.summary),
-            ],
-          ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: SizedBox(
+                width: 96,
+                height: 96,
+                child: cart.items.isEmpty
+                    ? Container(color: AppColors.placeholder)
+                    : ProductImage(cart.items.first.product),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(cart.shopName ?? 'Cart',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.label),
+                  const SizedBox(height: 6),
+                  Text(DateFormat.MMMMd().format(cart.savedAt),
+                      style: AppText.label),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(count == 1 ? '1 product' : '$count products',
+                    style: AppText.label),
+                const SizedBox(height: 6),
+                Text(
+                  summary.goodSharePercent == null
+                      ? 'not rated'
+                      : '${summary.goodSharePercent} A or B',
+                  style: AppText.strong,
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// One saved cart (Figma 8). Task 3.6 adds the "Splendid!" design.
+/// One saved cart.
 class SavedCartScreen extends StatelessWidget {
   const SavedCartScreen({super.key, required this.cart});
 
@@ -92,6 +142,7 @@ class SavedCartScreen extends StatelessWidget {
               child: const Text('Cancel')),
           TextButton(
               onPressed: () => Navigator.pop(context, true),
+              style: TextButton.styleFrom(foregroundColor: AppColors.orange),
               child: const Text('Delete')),
         ],
       ),
@@ -109,26 +160,30 @@ class SavedCartScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'Delete cart',
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(Icons.delete_outline, color: AppColors.orange),
             onPressed: () => _delete(context),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         children: [
-          if (cart.shopName != null)
-            Text(cart.shopName!, style: const TextStyle(fontSize: 18)),
-          const SizedBox(height: 8),
+          if (cart.shopName != null) ...[
+            Row(
+              children: [
+                const Icon(Icons.place_outlined, color: AppColors.navy),
+                const SizedBox(width: 4),
+                Text('at ${cart.shopName}', style: AppText.label),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
           BasketSummaryView(cart.summary),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           for (final item in cart.items)
-            ListTile(
-              leading: GreenScoreBadge(item.product.greenScore),
-              title: Text(item.product.name),
-              subtitle:
-                  item.product.brand == null ? null : Text(item.product.brand!),
-              trailing: Text('× ${item.quantity}'),
+            ProductTile(
+              product: item.product,
+              subtitle: '× ${item.quantity}',
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(

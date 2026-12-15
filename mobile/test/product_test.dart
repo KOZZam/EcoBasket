@@ -6,9 +6,9 @@ import 'package:ecobasket/models/product.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The `product` object of a saved Open Food Facts v3 response.
-Map<String, dynamic> fixture(String barcode) =>
-    jsonDecode(File('test/fixtures/off_$barcode.json').readAsStringSync())
-        ['product'] as Map<String, dynamic>;
+Map<String, dynamic> fixture(String barcode) => jsonDecode(
+        File('test/fixtures/off_$barcode.json').readAsStringSync())['product']
+    as Map<String, dynamic>;
 
 void main() {
   group('Product.fromOpenFoodFacts with real responses', () {
@@ -50,8 +50,8 @@ void main() {
 
   group('Product.fromOpenFoodFacts with missing fields', () {
     test('only a name: everything else empty, score unknown', () {
-      final p = Product.fromOpenFoodFacts({'product_name': 'Bread'},
-          barcode: '123')!;
+      final p =
+          Product.fromOpenFoodFacts({'product_name': 'Bread'}, barcode: '123')!;
       expect(p.barcode, '123');
       expect(p.name, 'Bread');
       expect(p.brand, isNull);

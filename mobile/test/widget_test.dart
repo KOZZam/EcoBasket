@@ -28,7 +28,9 @@ void main() {
     useIPhoneScreen(tester);
     await tester.pumpWidget(EcoBasketApp(store: store));
     expect(find.text('Your foodprint'), findsOneWidget);
-    expect(find.text('Scan product'), findsOneWidget);
+    for (final place in ['My carts', 'Search', 'Scan', 'Home', 'Settings']) {
+      expect(find.byTooltip(place), findsOneWidget, reason: place);
+    }
     expect(find.textContaining('Log'), findsNothing);
     expect(find.textContaining('CO₂'), findsNothing);
   });
@@ -36,23 +38,25 @@ void main() {
   testWidgets('adding a product shows it in the basket with its score',
       (tester) async {
     useIPhoneScreen(tester);
-    const product = Product(
-        barcode: '1', name: 'Oat drink', greenScore: GreenScore.b);
+    const product =
+        Product(barcode: '1', name: 'Oat drink', greenScore: GreenScore.b);
     await tester.pumpWidget(ChangeNotifierProvider.value(
       value: store,
       child: const MaterialApp(home: ProductDetailScreen(product: product)),
     ));
-    expect(find.text('Environmental impact: B'), findsOneWidget);
+    expect(find.text('Green-Score B'), findsOneWidget);
     expect(find.text('Data from Open Food Facts (ODbL)'), findsOneWidget);
 
     await tester.tap(find.text('Add to basket'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(store.quantityOf('1'), 1);
-    expect(find.text('Added to your basket.'), findsOneWidget);
+    expect(find.text('Added to your basket'), findsOneWidget);
+    expect(find.text('Good choice: Green-Score B'), findsOneWidget);
 
     await tester.pumpWidget(EcoBasketApp(store: store));
-    await tester.tap(find.text('Basket'));
+    await tester.tap(find.byTooltip('Basket, 1 product'));
     await tester.pumpAndSettle();
+    expect(find.text('Cart (1)'), findsOneWidget);
     expect(find.text('Oat drink'), findsOneWidget);
     expect(find.text('100 % rated A or B'), findsOneWidget);
   });
@@ -62,7 +66,7 @@ void main() {
     useIPhoneScreen(tester);
     await store.add(const Product(barcode: '1', name: 'X'));
     await tester.pumpWidget(EcoBasketApp(store: store));
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Clear my data'));
     await tester.pumpAndSettle();
@@ -77,5 +81,33 @@ void main() {
     await tester.tap(find.text('Clear'));
     await tester.pumpAndSettle();
     expect(store.basketCount, 0);
+  });
+
+  testWidgets('finishing shopping saves the cart and celebrates',
+      (tester) async {
+    useIPhoneScreen(tester);
+    await store.add(const Product(
+        barcode: '1', name: 'Oat drink', greenScore: GreenScore.a));
+    await store.add(const Product(
+        barcode: '2', name: 'Chocolate', greenScore: GreenScore.e));
+    await tester.pumpWidget(EcoBasketApp(store: store));
+    await tester.tap(find.byTooltip('Basket, 2 products'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('FINISH SHOPPING'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Billa');
+    await tester.tap(find.text('Save cart'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Splendid!'), findsOneWidget);
+    expect(find.text('50 %'), findsOneWidget);
+    expect(store.basketCount, 0);
+
+    await tester.tap(find.byTooltip('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('My carts'));
+    await tester.pumpAndSettle();
+    expect(find.text('Billa'), findsOneWidget);
+    expect(find.text('50 % A or B'), findsOneWidget);
   });
 }

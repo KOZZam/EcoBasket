@@ -41,8 +41,30 @@ class Product {
   /// Language order for names and ingredients, carried over from
   /// `get_product_name` in the old Flask code (app/services.py).
   static const nameLanguages = [
-    'en', 'de', 'fr', 'it', 'es', 'pt', 'nl', 'pl', 'ru', 'uk', 'cs', 'sk',
-    'sv', 'da', 'fi', 'no', 'el', 'tr', 'ar', 'he', 'ja', 'ko', 'zh', 'hi',
+    'en',
+    'de',
+    'fr',
+    'it',
+    'es',
+    'pt',
+    'nl',
+    'pl',
+    'ru',
+    'uk',
+    'cs',
+    'sk',
+    'sv',
+    'da',
+    'fi',
+    'no',
+    'el',
+    'tr',
+    'ar',
+    'he',
+    'ja',
+    'ko',
+    'zh',
+    'hi',
   ];
 
   /// The fields [fromOpenFoodFacts] reads. Request only these.
@@ -88,8 +110,8 @@ class Product {
         'ingredients_text',
       ]),
       greenScore: _pickGreenScore(off),
-      greenScoreValue: _int(off['environmental_score_score']) ??
-          _int(off['ecoscore_score']),
+      greenScoreValue:
+          _int(off['environmental_score_score']) ?? _int(off['ecoscore_score']),
       nutriScore: _nutriScore(off['nutriscore_grade']),
       labels: _tags(off['labels_tags']),
       packaging: _tags(off['packaging_tags']),

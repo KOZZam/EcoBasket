@@ -46,7 +46,9 @@ class BasketStore extends ChangeNotifier {
       ChoiceStats.of(_savedCarts, now: now);
 
   int quantityOf(String barcode) =>
-      _basket.where((i) => i.product.barcode == barcode).firstOrNull
+      _basket
+          .where((i) => i.product.barcode == barcode)
+          .firstOrNull
           ?.quantity ??
       0;
 
@@ -122,8 +124,7 @@ class BasketStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<T> _readList<T>(
-      String key, T Function(Map<String, dynamic>) fromJson) {
+  List<T> _readList<T>(String key, T Function(Map<String, dynamic>) fromJson) {
     final raw = _prefs.getString(key);
     if (raw == null) return [];
     try {

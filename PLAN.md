@@ -123,21 +123,30 @@ Fixes the unprotected accounts. It also removes Apple's account deletion require
 
 ## Phase 3: New UI from Figma
 
-- [ ] **3.1 Set up the theme** in one Flutter file. Figma defines dark blue `#0C1739`, green `#C9D522`, red `#FF5117` and white `#FFFFFF`. Read the two fonts and the light blue from Figma, and check that the font licences allow use in an app.
+- [x] **3.1 Set up the theme** in one Flutter file. Figma defines dark blue `#0C1739`, green `#C9D522`, red `#FF5117` and white `#FFFFFF`. Read the two fonts and the light blue from Figma, and check that the font licences allow use in an app.
   Check: no colour codes left inside screen files.
-- [ ] **3.2 Build the shared parts:** score badge (A–E and Not rated), product card, buttons, navigation bar (D7), basket counter, empty and error states. The badge must show the letter, not only a colour. Light green text on white, as in the cart design, is hard to read: use dark blue for text.
-- [ ] **3.3 Scanner and "Nothing found" screens** (Figma 4, 5.1). Scanning is automatic, so decide whether the round shutter button stays.
-- [ ] **3.4 Product page** (Figma 5), with the real product photo.
-  - [ ] Score badge and a "?" that explains it, in place of the g CO₂e value and "Ok choice"
-  - [ ] Benefits and Concerns. Figma has placeholder text. Use facts from Open Food Facts, such as labels, packaging and Nutri-Score, and hide the box when there are none
-  - [ ] "Footprint details" in g CO₂e: remove, or replace with what raised or lowered the score, if the API provides it
-  - [ ] Alternatives. Today they exist only for 4 sample pairs. Suggest products from the same category with a better score, or hide the section. Don't say "near you": the app doesn't know what shops stock
-- [ ] **3.5 Added to basket** (Figma 6)
-- [ ] **3.6 Cart, saved cart and My carts** (Figma 7, 8, 9). The shop name ("at Billa am Naschmarkt") would be typed by the user, not detected.
-- [ ] **3.7 Home screen** (Figma 3)
-- [ ] **3.8 Search** (Figma 4.2). Open Food Facts allows 10 searches a minute, so search on submit, not on every letter.
+  15 Dec 2026: colours, Chewy and Poppins (bundled, Apache 2.0 / OFL) in lib/theme/app_theme.dart. Check passed: screens use AppColors names only.
+- [x] **3.2 Build the shared parts:** score badge (A–E and Not rated), product card, buttons, navigation bar (D7), basket counter, empty and error states. The badge must show the letter, not only a colour. Light green text on white, as in the cart design, is hard to read: use dark blue for text.
+  15 Dec 2026: lime navigation bar with the five Figma icons, basket counter, score badge (letter always shown: lime A+–B, blue C, orange D–F, grey not rated), product card, empty states. Text is navy, not lime.
+- [x] **3.3 Scanner and "Nothing found" screens** (Figma 4, 5.1). Scanning is automatic, so decide whether the round shutter button stays.
+  15 Dec 2026: no shutter button (scanning is automatic); keyboard and light buttons instead. The "Oops" card closes itself after 5 seconds and links to adding the product.
+- [x] **3.4 Product page** (Figma 5), with the real product photo.
+  - [x] Score badge and a "?" that explains it, in place of the g CO₂e value and "Ok choice"
+  - [x] Benefits and Concerns. Figma has placeholder text. Use facts from Open Food Facts, such as labels, packaging and Nutri-Score, and hide the box when there are none
+  - [x] "Footprint details" in g CO₂e: remove, or replace with what raised or lowered the score, if the API provides it
+  - [x] Alternatives. Today they exist only for 4 sample pairs. Suggest products from the same category with a better score, or hide the section. Don't say "near you": the app doesn't know what shops stock
+  15 Dec 2026: Benefits/Concerns from labels, Nutri-Score and packaging, hidden when empty. Footprint table and alternatives left out (no honest data).
+- [x] **3.5 Added to basket** (Figma 6)
+  15 Dec 2026: shows the score and verdict, SEE CART and SCAN MORE.
+- [x] **3.6 Cart, saved cart and My carts** (Figma 7, 8, 9). The shop name ("at Billa am Naschmarkt") would be typed by the user, not detected.
+  15 Dec 2026: FINISH SHOPPING asks for the shop, then "Splendid!" with the share of A/B choices (heading softens when the share is low). Fruit illustration cropped from the Figma export: please confirm its licence.
+- [x] **3.7 Home screen** (Figma 3)
+  15 Dec 2026: sky and clouds show the share of A/B choices since you started, this year, this month.
+- [x] **3.8 Search** (Figma 4.2). Open Food Facts allows 10 searches a minute, so search on submit, not on every letter.
+  15 Dec 2026: uses search.openfoodfacts.org (the old search.pl often returns 503). Searches on submit only. Results open the full product.
 - [ ] **3.9 Settings and loading screens** (Figma 10, 1), and remove every "coming soon" message. Apple expects placeholder content to be gone.
   Covers Settings, Help & Support with a working contact, and Scan History, which Figma doesn't show: add it or drop it.
+  15 Dec 2026: Settings restyled (Support, About the score, Your data, Clear my data); web loading screen shows the logo. Still open: the privacy policy link (after 5.7 is published) and the iPhone launch screen (needs Xcode).
   15 Dec 2026, ahead of the redesign: no "coming soon" left. Settings has a working contact (admin@acreative.at). Scan History is built as a plain list (Home > Scan history); drop it if you'd rather not have it. Search was removed from Home until 3.8 builds it.
 - [ ] **3.10 Compare with Figma.** Put a simulator screenshot next to each Figma screen and fix the differences. Also check the smallest supported iPhone, large text and VoiceOver labels.
   Check: Anastasiia approves each screen.

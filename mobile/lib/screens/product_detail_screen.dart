@@ -1,139 +1,215 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/green_score.dart';
 import '../models/product.dart';
+import '../models/product_facts.dart';
 import '../services/basket_store.dart';
 import '../services/links.dart';
+import '../theme/app_theme.dart';
+import '../widgets/basket_counter.dart';
 import '../widgets/green_score_badge.dart';
+import '../widgets/product_image.dart';
+import 'added_to_basket_screen.dart';
 
-/// Product overview (Figma 5). Task 3.4 builds the MVP 3 design.
+/// Product overview (Figma 5). The score badge and its "?" replace the
+/// g CO₂e value; Benefits and Concerns come from Open Food Facts facts. The
+/// footprint table and "near you" alternatives are left out: there is no
+/// honest data for them (plan 3.4).
 class ProductDetailScreen extends StatelessWidget {
   const ProductDetailScreen({super.key, required this.product});
 
   final Product product;
 
   Future<void> _addToBasket(BuildContext context) async {
-    final store = context.read<BasketStore>();
-    await store.add(product);
+    await context.read<BasketStore>().add(product);
     if (!context.mounted) return;
-    final count = store.quantityOf(product.barcode);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(count == 1
-            ? 'Added to your basket.'
-            : 'Added: $count in your basket.'),
-      ));
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => AddedToBasketScreen(product: product)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final score = product.greenScore;
+    final facts = ProductFacts.of(product);
+    // Open Food Facts lists every brand name ("Edeka, Edeka Bio, …");
+    // the title uses the first, the details list them all.
+    final brand = product.brand?.split(',').first.trim();
+    final title = brand == null || brand.isEmpty
+        ? product.name
+        : '${product.name} by $brand';
     return Scaffold(
-      appBar: AppBar(title: const Text('Product')),
-      body: ListView(
-        children: [
-          Container(
-            height: 250,
-            color: Colors.grey[200],
-            child: product.imageUrl == null
-                ? const Icon(Icons.shopping_bag, size: 100, color: Colors.grey)
-                : Image.network(
-                    product.imageUrl!,
-                    fit: BoxFit.contain,
-                    semanticLabel: 'Photo of ${product.name}',
-                    errorBuilder: (_, __, ___) => const Icon(
-                        Icons.shopping_bag,
-                        size: 100,
-                        color: Colors.grey),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 24),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 12, 0),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Close',
+                    icon: const Icon(Icons.close,
+                        color: AppColors.orange, size: 30),
+                    onPressed: () => Navigator.pop(context),
                   ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(product.name,
-                    style: const TextStyle(
-                        fontSize: 24, fontWeight: FontWeight.bold)),
-                if (product.brand != null) ...[
-                  const SizedBox(height: 4),
-                  Text(product.brand!,
-                      style: TextStyle(fontSize: 16, color: Colors.grey[700])),
+                  const Spacer(),
+                  const BasketCounter(),
                 ],
-                const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Row(
-                      children: [
-                        GreenScoreBadge(score, size: 64),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Green-Score',
-                                  style: TextStyle(color: Colors.grey)),
-                              Text(
-                                score.isRated
-                                    ? 'Environmental impact: ${score.label}'
-                                    : 'Not rated',
-                                style: const TextStyle(
-                                    fontSize: 18, fontWeight: FontWeight.bold),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'What is the Green-Score?',
-                          icon: const Icon(Icons.help_outline),
-                          onPressed: () =>
-                              openLink(context, Links.greenScoreInfo),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (product.quantity != null)
-                          _InfoRow('Quantity', product.quantity!),
-                        if (product.nutriScore != null)
-                          _InfoRow(
-                              'Nutri-Score', product.nutriScore!.toUpperCase()),
-                        if (product.ingredients != null)
-                          _InfoRow('Ingredients', product.ingredients!),
-                        _InfoRow('Barcode', product.barcode),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _addToBasket(context),
-                    icon: const Icon(Icons.shopping_basket),
-                    label: const Text('Add to basket',
-                        style: TextStyle(fontSize: 18)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4CAF50),
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                OpenFoodFactsCredit(barcode: product.barcode),
-              ],
+              ),
             ),
+            const Text('Here\'s what I found',
+                style: AppText.section, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(title,
+                  textAlign: TextAlign.center,
+                  style: AppText.label.copyWith(fontSize: 20)),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 220,
+              child: ProductImage(product, fit: BoxFit.contain, iconSize: 80),
+            ),
+            const SizedBox(height: 16),
+            _ScoreRow(product.greenScore),
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: FilledButton(
+                onPressed: () => _addToBasket(context),
+                child: const Text('Add to basket'),
+              ),
+            ),
+            const SizedBox(height: 28),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('About this product:', style: AppText.section),
+                  const SizedBox(height: 8),
+                  if (product.brand != null) _InfoRow('Brand', product.brand!),
+                  if (product.quantity != null)
+                    _InfoRow('Quantity', product.quantity!),
+                  if (product.nutriScore != null)
+                    _InfoRow('Nutri-Score', product.nutriScore!.toUpperCase()),
+                  if (product.ingredients != null)
+                    _InfoRow('Contains', product.ingredients!),
+                  _InfoRow('Barcode', product.barcode),
+                ],
+              ),
+            ),
+            if (facts.benefits.isNotEmpty || facts.concerns.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (facts.benefits.isNotEmpty)
+                      Expanded(
+                        child: _FactBox(
+                          title: 'Benefits:',
+                          items: facts.benefits,
+                          color: AppColors.lime,
+                          textColor: AppColors.navy,
+                        ),
+                      ),
+                    if (facts.concerns.isNotEmpty)
+                      Expanded(
+                        child: _FactBox(
+                          title: 'Concerns:',
+                          items: facts.concerns,
+                          color: AppColors.orange,
+                          textColor: AppColors.white,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            OpenFoodFactsCredit(barcode: product.barcode),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ScoreRow extends StatelessWidget {
+  const _ScoreRow(this.score);
+
+  final GreenScore score;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton(
+            tooltip: 'What is the Green-Score?',
+            icon: const Icon(Icons.help_outline, color: AppColors.lime),
+            onPressed: () => openLink(context, Links.greenScoreInfo),
           ),
+          GreenScoreBadge(score, size: 48),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                score.isRated ? 'Green-Score ${score.label}' : 'Not rated yet',
+                style: AppText.label.copyWith(fontSize: 18),
+              ),
+              if (score.isRated) ...[
+                const SizedBox(height: 4),
+                ScoreVerdictPill(score),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FactBox extends StatelessWidget {
+  const _FactBox({
+    required this.title,
+    required this.items,
+    required this.color,
+    required this.textColor,
+  });
+
+  final String title;
+  final List<String> items;
+  final Color color;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 3),
+      padding: const EdgeInsets.all(16),
+      decoration:
+          BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title,
+              style: AppText.label.copyWith(fontSize: 22, color: textColor)),
+          const SizedBox(height: 6),
+          for (final item in items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('• $item',
+                  style: AppText.label.copyWith(color: textColor)),
+            ),
         ],
       ),
     );
@@ -172,15 +248,10 @@ class _InfoRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 100,
-            child: Text(label,
-                style: TextStyle(
-                    color: Colors.grey[700], fontWeight: FontWeight.w500)),
-          ),
-          Expanded(
-            child: Text(value,
-                style: const TextStyle(fontWeight: FontWeight.w500)),
-          ),
+              width: 110,
+              child: Text(label,
+                  style: AppText.label.copyWith(fontWeight: FontWeight.w600))),
+          Expanded(child: Text(value, style: AppText.label)),
         ],
       ),
     );

@@ -19,13 +19,16 @@ class ApiConfig {
       : 'https://world.openfoodfacts.org';
 
   /// The staging site is behind a shared, public login (off / off).
-  static Map<String, String> get offStagingAuth => useStaging
-      ? const {'Authorization': 'Basic b2ZmOm9mZg=='}
-      : const {};
+  static Map<String, String> get offStagingAuth =>
+      useStaging ? const {'Authorization': 'Basic b2ZmOm9mZg=='} : const {};
 
   /// Open Food Facts asks every app to identify itself with a name, version
   /// and contact address. EcoBasket is made by A. Creative.
   static const String userAgent = 'EcoBasket/1.0 (admin@acreative.at)';
+
+  /// Product search. Open Food Facts' search service has no staging site,
+  /// so search always uses production. It allows 10 searches a minute.
+  static const String searchUrl = 'https://search.openfoodfacts.org/search';
 
   static const Duration timeout = Duration(seconds: 15);
 }

@@ -3,9 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../services/basket_store.dart';
 import '../services/links.dart';
+import '../theme/app_theme.dart';
+import '../widgets/basket_counter.dart';
 
 /// Settings, support and data (Figma 10, without the account parts: D1).
-/// Task 3.9 restyles it and adds the privacy policy link (5.7).
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -24,7 +25,7 @@ class ProfileScreen extends StatelessWidget {
               child: const Text('Cancel')),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.orange),
             child: const Text('Clear'),
           ),
         ],
@@ -42,83 +43,98 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const _SectionTitle('Help & support'),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.mail_outline),
-              title: const Text('Contact us'),
-              subtitle: const Text(Links.supportEmail),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(28, 8, 20, 130),
+          children: [
+            const Row(
+              children: [
+                Text('Settings', style: AppText.title),
+                Spacer(),
+                BasketCounter(),
+              ],
+            ),
+            const SizedBox(height: 28),
+            const Text('Support', style: AppText.section),
+            const SizedBox(height: 10),
+            const Text(
+              'Reach out to us with any issues, requests or suggestions via:',
+              style: AppText.label,
+            ),
+            _Link(
+              text: Links.supportEmail,
               onTap: () => openLink(context, Links.supportMail()),
             ),
-          ),
-          const _SectionTitle('About the score'),
-          Card(
-            child: Column(
-              children: [
-                const ListTile(
-                  leading: Icon(Icons.eco_outlined),
-                  title: Text('Green-Score'),
-                  subtitle: Text(
-                    'Grades from A+ to F for a product\'s environmental '
-                    'impact, calculated by Open Food Facts. Some products, '
-                    'such as water, are not rated.',
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.open_in_new),
-                  title: const Text('How the Green-Score works'),
-                  onTap: () => openLink(context, Links.greenScoreInfo),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.storage_outlined),
-                  title: const Text('Product data: Open Food Facts'),
-                  subtitle: const Text(
-                      'Available under the Open Database License (ODbL).'),
-                  onTap: () => openLink(context, Links.openFoodFacts),
-                ),
-              ],
+            const SizedBox(height: 28),
+            const Text('About the score', style: AppText.section),
+            const SizedBox(height: 10),
+            const Text(
+              'The Green-Score grades a product\'s environmental impact from '
+              'A+ to F. Open Food Facts calculates it. Some products, such as '
+              'water, are not rated.',
+              style: AppText.label,
             ),
-          ),
-          const _SectionTitle('Your data'),
-          Card(
-            child: Column(
-              children: [
-                const ListTile(
-                  leading: Icon(Icons.phone_iphone),
-                  title: Text('Everything stays on this phone'),
-                  subtitle: Text(
-                    'There is no account. Scanned barcodes are sent to Open '
-                    'Food Facts to look up the product.',
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.delete_outline, color: Colors.red),
-                  title: const Text('Clear my data',
-                      style: TextStyle(color: Colors.red)),
-                  onTap: () => _clearData(context),
-                ),
-              ],
+            _Link(
+              text: 'How the Green-Score works',
+              onTap: () => openLink(context, Links.greenScoreInfo),
             ),
-          ),
-        ],
+            _Link(
+              text: 'Product data: Open Food Facts (ODbL)',
+              onTap: () => openLink(context, Links.openFoodFacts),
+            ),
+            const SizedBox(height: 28),
+            const Text('Your data', style: AppText.section),
+            const SizedBox(height: 10),
+            const Text(
+              'There is no account. Your basket, carts and scan history stay '
+              'on this phone. Scanned barcodes are sent to Open Food Facts to '
+              'look up the product.',
+              style: AppText.label,
+            ),
+            const SizedBox(height: 20),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.orange,
+                    minimumSize: const Size(190, 48)),
+                onPressed: () => _clearData(context),
+                child: const Text('Clear my data'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
+class _Link extends StatelessWidget {
+  const _Link({required this.text, required this.onTap});
 
   final String text;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-        child: Text(text,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      );
+  Widget build(BuildContext context) {
+    return Semantics(
+      link: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            text,
+            style: AppText.label.copyWith(
+              fontWeight: FontWeight.w600,
+              decoration: TextDecoration.underline,
+              decorationColor: AppColors.lime,
+              decorationThickness: 2,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

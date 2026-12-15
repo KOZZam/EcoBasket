@@ -130,8 +130,8 @@ class ChoiceStats {
     Iterable<BasketItem> itemsWhere(bool Function(DateTime) test) =>
         carts.where((c) => test(c.savedAt)).expand((c) => c.items);
     return ChoiceStats(
-      BasketSummary.of(itemsWhere(
-          (d) => d.year == today.year && d.month == today.month)),
+      BasketSummary.of(
+          itemsWhere((d) => d.year == today.year && d.month == today.month)),
       BasketSummary.of(itemsWhere((d) => d.year == today.year)),
       BasketSummary.of(carts.expand((c) => c.items)),
     );

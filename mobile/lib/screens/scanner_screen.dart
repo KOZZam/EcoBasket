@@ -1,17 +1,81 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
+
 import '../services/basket_store.dart';
 import '../services/links.dart';
 import '../services/open_food_facts_service.dart';
 import '../services/scan_messages.dart';
+import '../theme/app_theme.dart';
+import '../widgets/basket_counter.dart';
 import 'product_detail_screen.dart';
 
+/// Looks up [barcode], remembers it in the scan history and opens the
+/// product page. Shows a short message when that fails. Used by Search.
+Future<void> openProduct(
+    BuildContext context, OpenFoodFactsService service, String barcode) async {
+  try {
+    final product = await service.lookUp(barcode);
+    if (!context.mounted) return;
+    await context.read<BasketStore>().recordScan(product);
+    if (!context.mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ProductDetailScreen(product: product)),
+    );
+  } catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(lookupErrorMessage(e)),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+      ));
+  }
+}
+
+/// Opens the camera with a name, so "Scan more" can find its way back.
+Route<void> scannerRoute() => MaterialPageRoute(
+      // Marked with arguments, not a name: on the web a route name would
+      // show in the address bar.
+      settings: const RouteSettings(arguments: ScannerScreen.routeName),
+      builder: (_) => const ScannerScreen(),
+    );
+
+Future<void> openScannerRoute(BuildContext context) =>
+    Navigator.push(context, scannerRoute());
+
+/// Full-screen camera (Figma 4 and 5.1). Scanning is automatic, so there is
+/// no shutter button (plan 3.3).
 class ScannerScreen extends StatefulWidget {
   const ScannerScreen({super.key});
 
+  static const routeName = 'scanner';
+
   @override
   State<ScannerScreen> createState() => _ScannerScreenState();
+}
+
+/// What the bubble at the top says.
+sealed class _Bubble {
+  const _Bubble();
+}
+
+class _Hint extends _Bubble {
+  const _Hint();
+}
+
+class _NotFound extends _Bubble {
+  const _NotFound(this.barcode);
+  final String barcode;
+}
+
+class _Problem extends _Bubble {
+  const _Problem(this.message);
+  final String message;
 }
 
 class _ScannerScreenState extends State<ScannerScreen> {
@@ -19,12 +83,24 @@ class _ScannerScreenState extends State<ScannerScreen> {
   final OpenFoodFactsService _openFoodFacts = OpenFoodFactsService();
   bool _isProcessing = false;
   String? _lastScannedCode;
+  _Bubble _bubble = const _Hint();
+  Timer? _bubbleTimer;
 
   @override
   void dispose() {
+    _bubbleTimer?.cancel();
     controller.dispose();
     _openFoodFacts.close();
     super.dispose();
+  }
+
+  /// Shows [bubble], then goes back to the hint after a few seconds.
+  void _show(_Bubble bubble) {
+    _bubbleTimer?.cancel();
+    setState(() => _bubble = bubble);
+    _bubbleTimer = Timer(Duration(seconds: bubble is _NotFound ? 5 : 3), () {
+      if (mounted) setState(() => _bubble = const _Hint());
+    });
   }
 
   Future<void> _handleBarcode(BarcodeCapture barcodeCapture) async {
@@ -54,55 +130,30 @@ class _ScannerScreenState extends State<ScannerScreen> {
 
     try {
       final product = await _openFoodFacts.lookUp(code);
-
       if (!mounted) return;
       await context.read<BasketStore>().recordScan(product);
       if (!mounted) return;
-
-      // Navigate to product detail screen
+      _bubbleTimer?.cancel();
+      setState(() => _bubble = const _Hint());
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => ProductDetailScreen(product: product),
-        ),
+            builder: (context) => ProductDetailScreen(product: product)),
       );
     } catch (e) {
       if (!mounted) return;
-
-      // One short message at a time; it closes by itself after 3 seconds,
-      // even with the "Add it" button (Flutter keeps those open by default).
-      final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(lookupErrorMessage(e)),
-          backgroundColor: Colors.red,
-          behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          duration: const Duration(seconds: 3),
-          persist: false,
-          // Nobody is notified of missing products; anyone can add them.
-          action: e is ProductNotFound
-              ? SnackBarAction(
-                  label: 'Add it',
-                  textColor: Colors.white,
-                  onPressed: () => openLink(context, Links.addProduct(code)),
-                )
-              : null,
-        ),
-      );
+      _show(e is ProductNotFound
+          ? _NotFound(code)
+          : _Problem(lookupErrorMessage(e)));
     } finally {
       if (mounted) {
-        setState(() {
-          _isProcessing = false;
-        });
+        setState(() => _isProcessing = false);
         // The camera keeps seeing the same code while it's in view. Ignore
         // it for a while so the same message doesn't pop up again and again.
         final scanned = _lastScannedCode;
         Future.delayed(const Duration(seconds: 8), () {
           if (mounted && _lastScannedCode == scanned) {
-            setState(() {
-              _lastScannedCode = null;
-            });
+            setState(() => _lastScannedCode = null);
           }
         });
       }
@@ -112,87 +163,79 @@ class _ScannerScreenState extends State<ScannerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Scan Product'),
-        actions: [
-          IconButton(
-            tooltip: 'Type barcode',
-            icon: const Icon(Icons.keyboard, color: Colors.white),
-            onPressed: _typeBarcode,
-          ),
-          IconButton(
-            icon: const Icon(Icons.flash_on, color: Colors.white),
-            onPressed: () => controller.toggleTorch(),
-          ),
-          IconButton(
-            icon: const Icon(Icons.camera_rear, color: Colors.white),
-            onPressed: () => controller.switchCamera(),
-          ),
-        ],
-      ),
+      backgroundColor: AppColors.camera,
       body: Stack(
+        fit: StackFit.expand,
         children: [
           MobileScanner(
             controller: controller,
             onDetect: _handleBarcode,
             errorBuilder: (context, error, child) => Container(
-              color: Colors.black,
-              padding: const EdgeInsets.all(32),
-              alignment: Alignment.center,
+              color: AppColors.navy,
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              // Below the frame, above the buttons.
+              alignment: const Alignment(0, 0.6),
               child: Text(
                 cameraErrorMessage(error.errorCode),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 16),
+                style: AppText.label.copyWith(color: AppColors.white),
               ),
             ),
           ),
-          if (_isProcessing)
-            Container(
-              color: Colors.black54,
-              child: const Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircularProgressIndicator(color: Colors.white),
-                    SizedBox(height: 16),
-                    Text(
-                      'Processing...',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+          const IgnorePointer(child: CustomPaint(painter: ScannerFrame())),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 12, 0),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      _RoundButton(
+                        tooltip: 'Back',
+                        icon: Icons.arrow_back,
+                        onPressed: () => Navigator.pop(context),
                       ),
+                      const Spacer(),
+                      const BasketCounter(),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: _BubbleView(
+                      key: ValueKey(_bubble),
+                      bubble: _bubble,
+                      processing: _isProcessing,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          // Scanning overlay
-          CustomPaint(
-            painter: ScannerOverlay(),
-            child: Container(),
           ),
-          // Instructions
           Positioned(
-            bottom: 100,
             left: 0,
             right: 0,
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              child: const Text(
-                'Position the barcode within the frame',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  shadows: [
-                    Shadow(
-                      color: Colors.black,
-                      blurRadius: 4,
-                    ),
-                  ],
-                ),
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              minimum: const EdgeInsets.only(bottom: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _RoundButton(
+                    tooltip: 'Type barcode',
+                    icon: Icons.keyboard,
+                    onPressed: _typeBarcode,
+                    large: true,
+                  ),
+                  const SizedBox(width: 24),
+                  _RoundButton(
+                    tooltip: 'Light',
+                    icon: Icons.flashlight_on,
+                    onPressed: () => controller.toggleTorch(),
+                    large: true,
+                  ),
+                ],
               ),
             ),
           ),
@@ -202,86 +245,131 @@ class _ScannerScreenState extends State<ScannerScreen> {
   }
 }
 
-class ScannerOverlay extends CustomPainter {
+class _BubbleView extends StatelessWidget {
+  const _BubbleView(
+      {super.key, required this.bubble, required this.processing});
+
+  final _Bubble bubble;
+  final bool processing;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = BoxDecoration(
+        color: AppColors.white, borderRadius: BorderRadius.circular(16));
+    switch (bubble) {
+      case _Hint():
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          decoration: BoxDecoration(
+              color: AppColors.orangeMist,
+              borderRadius: BorderRadius.circular(16)),
+          child: Text(
+            processing ? 'Looking it up…' : 'Let\'s find that bar code',
+            style: AppText.section,
+          ),
+        );
+      case _NotFound(:final barcode):
+        return Container(
+          width: double.infinity,
+          margin: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          decoration: card,
+          child: Column(
+            children: [
+              const Text('Oops, we don\'t know this one yet',
+                  style: AppText.section, textAlign: TextAlign.center),
+              const SizedBox(height: 6),
+              const Text(
+                'You found a rare one! It isn\'t in Open Food Facts yet. '
+                'Anyone can add it there.',
+                style: AppText.label,
+                textAlign: TextAlign.center,
+              ),
+              TextButton(
+                onPressed: () => openLink(context, Links.addProduct(barcode)),
+                child: Text('Add it to Open Food Facts',
+                    style: AppText.strong.copyWith(color: AppColors.orange)),
+              ),
+            ],
+          ),
+        );
+      case _Problem(:final message):
+        return Container(
+          width: double.infinity,
+          margin: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.all(16),
+          decoration: card,
+          child:
+              Text(message, style: AppText.label, textAlign: TextAlign.center),
+        );
+    }
+  }
+}
+
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    this.large = false,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: large ? AppColors.lime : AppColors.navyGlass,
+      shape: const CircleBorder(),
+      child: IconButton(
+        tooltip: tooltip,
+        iconSize: large ? 28 : 24,
+        padding: EdgeInsets.all(large ? 14 : 8),
+        color: large ? AppColors.navy : AppColors.white,
+        icon: Icon(icon),
+        onPressed: onPressed,
+      ),
+    );
+  }
+}
+
+/// The white rounded corner brackets of Figma 4.
+class ScannerFrame extends CustomPainter {
+  const ScannerFrame();
+
   @override
   void paint(Canvas canvas, Size size) {
-    final path = Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
-
-    final cutoutSize = size.width * 0.7;
-    final left = (size.width - cutoutSize) / 2;
-    final top = (size.height - cutoutSize) / 2;
-
-    final cutoutPath = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(left, top, cutoutSize, cutoutSize),
-          const Radius.circular(12),
-        ),
-      );
-
-    final overlayPath = Path.combine(
-      PathOperation.difference,
-      path,
-      cutoutPath,
-    );
-
-    canvas.drawPath(overlayPath, Paint()..color = Colors.black54);
-
-    // Draw corner brackets
-    const cornerLength = 30.0;
-    const cornerWidth = 4.0;
-    final cornerPaint = Paint()
-      ..color = Colors.white
+    final side = size.width * 0.62;
+    final rect = Rect.fromCenter(
+        center: Offset(size.width / 2, size.height * 0.5),
+        width: side,
+        height: side * 1.25);
+    const radius = 36.0;
+    const arm = 26.0;
+    final paint = Paint()
+      ..color = AppColors.white
       ..style = PaintingStyle.stroke
-      ..strokeWidth = cornerWidth;
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round;
 
-    // Top-left
-    canvas.drawLine(
-      Offset(left, top + cornerLength),
-      Offset(left, top),
-      cornerPaint,
-    );
-    canvas.drawLine(
-      Offset(left, top),
-      Offset(left + cornerLength, top),
-      cornerPaint,
-    );
+    void corner(Offset c, double dx, double dy) {
+      // From the end of one arm, round the corner, to the end of the other.
+      final path = Path()
+        ..moveTo(c.dx, c.dy + dy * (radius + arm))
+        ..lineTo(c.dx, c.dy + dy * radius)
+        ..arcToPoint(Offset(c.dx + dx * radius, c.dy),
+            radius: const Radius.circular(radius), clockwise: dx * dy > 0)
+        ..lineTo(c.dx + dx * (radius + arm), c.dy);
+      canvas.drawPath(path, paint);
+    }
 
-    // Top-right
-    canvas.drawLine(
-      Offset(left + cutoutSize - cornerLength, top),
-      Offset(left + cutoutSize, top),
-      cornerPaint,
-    );
-    canvas.drawLine(
-      Offset(left + cutoutSize, top),
-      Offset(left + cutoutSize, top + cornerLength),
-      cornerPaint,
-    );
-
-    // Bottom-left
-    canvas.drawLine(
-      Offset(left, top + cutoutSize - cornerLength),
-      Offset(left, top + cutoutSize),
-      cornerPaint,
-    );
-    canvas.drawLine(
-      Offset(left, top + cutoutSize),
-      Offset(left + cornerLength, top + cutoutSize),
-      cornerPaint,
-    );
-
-    // Bottom-right
-    canvas.drawLine(
-      Offset(left + cutoutSize - cornerLength, top + cutoutSize),
-      Offset(left + cutoutSize, top + cutoutSize),
-      cornerPaint,
-    );
-    canvas.drawLine(
-      Offset(left + cutoutSize, top + cutoutSize - cornerLength),
-      Offset(left + cutoutSize, top + cutoutSize),
-      cornerPaint,
-    );
+    corner(rect.topLeft, 1, 1);
+    corner(rect.topRight, -1, 1);
+    corner(rect.bottomLeft, 1, -1);
+    corner(rect.bottomRight, -1, -1);
   }
 
   @override

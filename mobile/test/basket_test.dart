@@ -38,7 +38,8 @@ void main() {
     test('not rated products are left out and counted apart', () {
       final s = BasketSummary.of([
         BasketItem(product: product('1', GreenScore.a)),
-        BasketItem(product: product('2', GreenScore.notApplicable), quantity: 2),
+        BasketItem(
+            product: product('2', GreenScore.notApplicable), quantity: 2),
         BasketItem(product: product('3', GreenScore.unknown)),
         BasketItem(product: product('4', GreenScore.e)),
       ]);
@@ -83,8 +84,7 @@ void main() {
   });
 
   group('BasketStore (plan 2.1)', () {
-    test('basket, saved carts and history survive reopening the app',
-        () async {
+    test('basket, saved carts and history survive reopening the app', () async {
       var store = await BasketStore.load();
       await store.add(product('1', GreenScore.a));
       await store.add(product('1', GreenScore.a));
@@ -138,12 +138,11 @@ void main() {
       await store.recordScan(product('50', GreenScore.c));
       expect(store.history, hasLength(BasketStore.historyLimit));
       expect(store.history.first.product.barcode, '50');
-      expect(store.history.where((r) => r.product.barcode == '50'),
-          hasLength(1));
+      expect(
+          store.history.where((r) => r.product.barcode == '50'), hasLength(1));
     });
 
-    test('clear my data removes everything, also after reopening',
-        () async {
+    test('clear my data removes everything, also after reopening', () async {
       final store = await BasketStore.load();
       await store.add(product('1', GreenScore.a));
       await store.saveCart();

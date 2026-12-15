@@ -44,8 +44,8 @@ void main() {
 
   test('a product without a name counts as not found', () async {
     final service = OpenFoodFactsService(
-        client: MockClient((_) async => json(
-            '{"status":"success","product":{"brands":"X"}}', 200)));
+        client: MockClient((_) async =>
+            json('{"status":"success","product":{"brands":"X"}}', 200)));
     expect(service.lookUp('1'), throwsA(isA<ProductNotFound>()));
   });
 
@@ -79,5 +79,42 @@ void main() {
     }));
     await expectLater(service.lookUp('  '), throwsA(isA<ProductNotFound>()));
     expect(called, isFalse);
+  });
+
+  group('search', () {
+    test('asks the search service once, with the app\'s name', () async {
+      late http.Request sent;
+      final service = OpenFoodFactsService(
+          client: MockClient((request) async {
+        sent = request;
+        return http.Response(
+            '{"hits": ['
+            '{"code": "4311501056820", "product_name": "Hafermilch",'
+            ' "brands": ["xx:edeka", "xx:Edeka Bio My Veggie"]},'
+            '{"code": "1", "product_name": ""},'
+            '{"product_name": "No barcode"}'
+            ']}',
+            200);
+      }));
+      final hits = await service.search(' hafermilch ');
+      expect(sent.url.host, 'search.openfoodfacts.org');
+      expect(sent.url.queryParameters['q'], 'hafermilch');
+      expect(sent.headers['User-Agent'], ApiConfig.userAgent);
+      expect(hits, hasLength(1));
+      expect(hits.single.name, 'Hafermilch');
+      expect(hits.single.brand, 'Edeka Bio My Veggie');
+    });
+
+    test('an empty query sends nothing', () async {
+      final service = OpenFoodFactsService(
+          client: MockClient((_) async => fail('should not be called')));
+      expect(await service.search('  '), isEmpty);
+    });
+
+    test('429 means too many searches', () async {
+      final service = OpenFoodFactsService(
+          client: MockClient((_) async => http.Response('', 429)));
+      expect(service.search('x'), throwsA(isA<TooManyRequests>()));
+    });
   });
 }

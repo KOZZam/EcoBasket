@@ -1,0 +1,175 @@
+# EcoBasket: plan to App Store launch
+
+Written 15 December 2026, from a review of the local `project-cleanup` branch (last commit 5 August 2026).
+
+**Goal:** a person scans a food barcode, sees the product's A–E environmental score and contents, and keeps a basket. No account needed.
+
+## How to use this file
+
+- Work through the phases in order. Do one task at a time, and commit after each one with its ID, for example `1.2 Show score on product page`.
+- Tick a task `[x]` only after its **Check** passes. If it fails or is blocked, leave it open and add a short note below it.
+- Tasks marked **(You)** need Anastasiia: an account, a payment, a decision or a real iPhone.
+- Ask before pushing, deleting files, or changing anything in App Store Connect.
+
+## Decisions
+
+| ID | Decision | Status |
+|---|---|---|
+| D1 | No login or accounts in version 1 | Decided |
+| D2 | Show an A–E score, not kg CO₂ | Decided |
+| D3 | UI follows the "MVP 3" screens in [Figma](https://www.figma.com/design/0B6RC0VTFn7Oaeii88aSnZ/App?node-id=0-1) | Decided |
+| D4 | Drop the Flask server; the app asks Open Food Facts directly | Decided 15 Dec 2026 |
+| D5 | Call the score "Green-Score", not "Eco-Score" | Decided 15 Dec 2026 |
+| D6 | Where Figma shows g CO₂e, show the A–E score instead | Decided 15 Dec 2026 |
+| D7 | Navigation bar: flat bar with Search (not the raised scan button) | Decided 15 Dec 2026 |
+
+**Why D4.** Without accounts, the server's only job is to pass on Open Food Facts data.
+Open Food Facts allows 15 product lookups a minute per IP address. Through our server, all users would share that limit. When the app asks directly, the limit applies per user. It also means no hosting cost and nothing to keep running during Apple's review.
+*If you keep Flask, do the tasks in "Only if Flask stays" at the end of this file before phase 1.*
+
+**Why D5.** Open Food Facts renamed Eco-Score to Green-Score at the end of 2024, after a complaint that "eco" could be confused with organic. The A–E idea is unchanged.
+
+## Phase 0: Prepare
+
+- [ ] **0.1 Back up the work (You approve the push).** Two commits on `project-cleanup` exist only on the Mac.
+  Check: GitHub shows the same latest commit as the Mac.
+- [ ] **0.2 Free up disk space (You).** The Mac was too full to start a 17 GB workspace on 15 December, and Xcode and iPhone builds need space too.
+  Check: `flutter doctor` reports no problems for iOS.
+- [ ] **0.3 Export the Figma artwork (You)** into a `design/` folder: each MVP 3 screen as PNG at 2x, plus the logo, basket, clouds, fruit and menu icons as SVG.
+  The Figma plan is Starter, and its limit on Claude's Figma calls was reached during this review. With the exports, the work doesn't stop when that happens again.
+- [x] **0.4 Confirm the screen map (You).** See "Screen map" below. Accepted as proposed, 15 Dec 2026.
+- [x] **0.5 Confirm D4 to D7 (You).** All confirmed 15 Dec 2026.
+- [ ] **0.6 Start the Apple Developer Program enrolment (You).** It is needed for TestFlight and can take time to approve.
+- [ ] **0.7 Get the current app running** in the iPhone simulator, before changing anything.
+  `pubspec.yaml` lists `assets/images/` and `assets/icons/`, but `mobile/` has no `assets` folder. Create it or remove the lines.
+  Check: the app opens in the simulator. Note any build errors here.
+  15 Dec 2026: created `mobile/assets/images/` and `mobile/assets/icons/` (kept for the Figma artwork). `flutter analyze` finds no errors in `lib/`, and `flutter build web` compiles. **Blocked on 0.2:** Xcode isn't installed (only the command-line tools) and the disk has 3.8 GB free; Xcode needs about 40 GB. After installing it, run `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer` and `sudo xcodebuild -runFirstLaunch`.
+
+### Screen map
+
+Figma's MVP 3 is built around g CO₂e, which D2 drops, and some screens need an account, which D1 drops. The last column is a proposal.
+
+| Figma screen | Flutter file | Version 1 |
+|---|---|---|
+| 1 Loading | none | Build |
+| 1.1 Video intro | none | Leave out |
+| 2 Login, 11 Sign up, 12 Edit profile | `login_screen.dart` | Leave out (D1) |
+| 3 Home, "Your foodprint" clouds | `home_screen.dart` | Keep the clouds. Replace avoided kg with the share of A and B choices this month, this year and since joining |
+| 4 Scanner | `scanner_screen.dart` | Build |
+| 4.2 Search | none ("coming soon") | Build |
+| 5 Product overview | `product_detail_screen.dart` | Build with the score badge instead of "86 g CO2e". See 3.4 |
+| 5.1 Nothing found | none | Build, but change "Our team is notified": nobody would be. Link to adding the product on Open Food Facts |
+| 5.2 Product with weight | none | Leave out. Weight only mattered for CO₂, and loose produce has no product barcode |
+| 6 Added to basket | none | Build, showing the score instead of "17 g CO2e" |
+| 7 Cart | `cart_screen.dart` | Build, with a score on each item |
+| 8 Saved cart, "Splendid!" | none | Build, with the basket's A–E result |
+| 9 My carts | none | Build, from carts saved on the phone |
+| 10 My profile & settings | `profile_screen.dart` | Settings, support and privacy policy only |
+
+## Phase 1: Scanning and the A–E score
+
+Fixes two findings: scanning fails for every product, and imported products show "0.00 kg CO₂".
+
+- [ ] **1.1 Look up products directly in Open Food Facts** from `mobile/lib/services/`.
+  Use API v3, which Open Food Facts recommends (the Python code uses v2, now deprecated). Send a User-Agent in the form `EcoBasket/1.0 (contact email)`. Request only the fields the app uses, and test against their staging site.
+  Carry over the name-language order from `get_product_name` in `app/services.py`.
+  Check: 3017620422003 (Nutella), 9009700314135 (mineral water) and 4099200020136 (Schafkäse) return a name and brand.
+- [ ] **1.2 Replace emissions with the score in the product model.** Remove `productEmissions`; add score grade, Nutri-Score, image and ingredients. Confirm the exact v3 field names against a real response first. The old code read `ecoscore_grade`.
+  Check: unit tests cover a full response and one with missing fields.
+- [ ] **1.3 Handle every score value.** The official method also has A+ and F. Show A+ as A and F as E, or show them as they are: choose once and write it here. Mineral water, spring water and soft drinks are not scored, so show "Not rated", never an E or a zero.
+  Check: unit tests for A+, A–E, F, not applicable, unknown and missing.
+- [ ] **1.4 Remove kg CO₂ everywhere:** product page, basket, home and profile.
+  Check: searching `mobile/lib` for `CO₂` and `emissions` finds nothing.
+- [ ] **1.5 Give clear scan messages** for: product not found, no internet, too many requests, camera permission denied. Today every failure says "Product not found" plus raw error text.
+  Check: each case seen in the simulator or a test.
+- [ ] **1.6 Credit Open Food Facts** with a link wherever its data appears. Its licence (ODbL) requires attribution. It also requires sharing alike, so don't mix in product data from other sources.
+
+## Phase 2: Remove login and keep data on the phone
+
+Fixes the unprotected accounts. It also removes Apple's account deletion requirement, which applies only to apps with sign-up.
+
+- [ ] **2.1 Store the basket, finished carts and scan history on the phone.** The basket and history are tied to a user ID on the server today.
+  Check: all three survive closing and reopening the app.
+- [ ] **2.2 Remove login.** Delete `login_screen.dart`, `auth_service.dart`, `models/user.dart` and `AuthWrapper`. Remove user IDs from the scanner, product, basket, home and profile screens.
+  Check: a fresh install opens on Home, and `flutter analyze` is clean.
+- [ ] **2.3 Replace "emissions avoided".** The old logic was backwards: the plastic product earned 1.3 kg and the eco one earned 0. It also can't work without kg values.
+  Proposed: show how the basket splits across A–E, and the share rated A or B. Leave out "Not rated" items and say how many there are.
+  Check: a test where swapping a D product for an A product improves the result.
+- [ ] **2.4 Add "Clear my data"** to remove the basket and history from the phone.
+
+## Phase 3: New UI from Figma
+
+- [ ] **3.1 Set up the theme** in one Flutter file. Figma defines dark blue `#0C1739`, green `#C9D522`, red `#FF5117` and white `#FFFFFF`. Read the two fonts and the light blue from Figma, and check that the font licences allow use in an app.
+  Check: no colour codes left inside screen files.
+- [ ] **3.2 Build the shared parts:** score badge (A–E and Not rated), product card, buttons, navigation bar (D7), basket counter, empty and error states. The badge must show the letter, not only a colour. Light green text on white, as in the cart design, is hard to read: use dark blue for text.
+- [ ] **3.3 Scanner and "Nothing found" screens** (Figma 4, 5.1). Scanning is automatic, so decide whether the round shutter button stays.
+- [ ] **3.4 Product page** (Figma 5), with the real product photo.
+  - [ ] Score badge and a "?" that explains it, in place of the g CO₂e value and "Ok choice"
+  - [ ] Benefits and Concerns. Figma has placeholder text. Use facts from Open Food Facts, such as labels, packaging and Nutri-Score, and hide the box when there are none
+  - [ ] "Footprint details" in g CO₂e: remove, or replace with what raised or lowered the score, if the API provides it
+  - [ ] Alternatives. Today they exist only for 4 sample pairs. Suggest products from the same category with a better score, or hide the section. Don't say "near you": the app doesn't know what shops stock
+- [ ] **3.5 Added to basket** (Figma 6)
+- [ ] **3.6 Cart, saved cart and My carts** (Figma 7, 8, 9). The shop name ("at Billa am Naschmarkt") would be typed by the user, not detected.
+- [ ] **3.7 Home screen** (Figma 3)
+- [ ] **3.8 Search** (Figma 4.2). Open Food Facts allows 10 searches a minute, so search on submit, not on every letter.
+- [ ] **3.9 Settings and loading screens** (Figma 10, 1), and remove every "coming soon" message. Apple expects placeholder content to be gone.
+  Covers Settings, Help & Support with a working contact, and Scan History, which Figma doesn't show: add it or drop it.
+- [ ] **3.10 Compare with Figma.** Put a simulator screenshot next to each Figma screen and fix the differences. Also check the smallest supported iPhone, large text and VoiceOver labels.
+  Check: Anastasiia approves each screen.
+
+## Phase 4: Quality
+
+- [ ] **4.1 Fix the test suite.** `widget_test.dart` uses `MyApp`, but the app class is `EcoBasketApp`, so it can't compile. The scripts in `compl_tests/` only print results and are ignored by git.
+  Check: `flutter test` passes, covering score, basket and lookup.
+- [ ] **4.2 Remove unused packages.** `dio`, `uuid` and `flutter_svg` are not imported today. Check again after phase 3.
+- [ ] **4.3 Update the README.** It describes the Flask setup and the wrong port (5000; the code uses 5001).
+- [ ] **4.4 Test on a real iPhone (You).** Scan at least 20 products from an Austrian supermarket. Record how many were found and how many had a score.
+  Check: no crashes. If few products have a score, revisit D2 before launch.
+
+## Phase 5: App Store setup
+
+- [ ] **5.1 Choose the final app ID (You).** It is still `com.example.ecobasket`. It can't be changed after the first upload.
+- [ ] **5.2 Set the signing team (You).** None is set in the Xcode project.
+- [ ] **5.3 Replace the default Flutter icon** and launch screen.
+- [ ] **5.4 iPhone only, or iPad too?** The project currently supports both, which means iPad testing and screenshots. Recommended: iPhone only for version 1.
+- [ ] **5.5 Remove the photo library permission** from `Info.plist`, unless a feature needs it.
+- [ ] **5.6 Build with a current Xcode.** Apple requires Xcode 26 or later now. From April 2027 it requires the iOS 27 SDK and iOS 15 as the minimum version; the project is set to iOS 13. Recommended: move to iOS 15 now.
+- [ ] **5.7 Write and publish a privacy policy (You approve).** Cover the camera, data kept on the phone, and barcodes sent to Open Food Facts. Link it in the app and in App Store Connect.
+- [ ] **5.8 Fill in Apple's privacy details** and check whether a privacy manifest is needed for the packages used.
+- [ ] **5.9 Check EU rules on sustainability labels (You, with a qualified adviser).** Directive (EU) 2024/825 has applied since 27 September 2026 and restricts labels not based on a certification scheme or a public authority. Whether it covers an independent app showing Green-Score needs a legal answer. Explain in the app where the score comes from either way.
+- [ ] **5.10 Prepare the store page:** name, subtitle, description, keywords, category, age rating, support link and screenshots from the final UI.
+
+## Phase 6: TestFlight and launch
+
+- [ ] **6.1 Upload the first TestFlight build (You approve).**
+- [ ] **6.2 Test with 5–10 people (You)** for about a week. Log the problems here.
+- [ ] **6.3 Fix what they find,** then upload the final build.
+- [ ] **6.4 Submit for review (You approve).** Give the reviewer two or three barcodes to scan and say that no login is needed.
+- [ ] **6.5 Release,** then watch crashes and reviews in the first week.
+
+## Only if Flask stays (D4 = keep)
+
+- [ ] **F.1 Fix the scan routes.** `app/routes.py` (two places) imports `app.product_service`, which the last commit deleted. Use `ProductService.import_from_open_food_facts` instead.
+- [ ] **F.2 Update the local database.** It lacks `image_url`, `nutriscore`, `ecoscore` and `ecoscore_score`, so every product query fails. Back up `data/ecobasket.db` first. Review the migration before running it: it was auto-generated and drops constraints that have no name, which may fail.
+- [ ] **F.3 Return the score fields** from `Product.to_dict()`. They are saved but never sent to the app.
+- [ ] **F.4 Add `requests` to `requirements.txt`,** and a timeout to the Open Food Facts call.
+- [ ] **F.5 Remove the user routes,** which let anyone read or edit any user. Move `SECRET_KEY` to an environment variable and limit CORS.
+- [ ] **F.6 Remove the debug printing** of full product data in `open_food_facts.py` and `services.py`.
+- [ ] **F.7 Host it** with HTTPS, PostgreSQL and a production server, and replace `localhost` in `api_config.dart`.
+- [ ] **F.8 Solve the shared lookup limit** of 15 a minute, for example by saving products after the first lookup.
+
+## Later, not in version 1
+
+Accounts and sync between devices, kg CO₂ values, Android release, non-food products.
+
+## Sources
+
+- Design: https://www.figma.com/design/0B6RC0VTFn7Oaeii88aSnZ/App (read 15 December 2026; screens 1, 1.1, 2, 5.1, 11 and 12 were read as text only)
+- Code: local `EcoBasket App Git Folder` and https://github.com/KOZZam/EcoBasket
+- Open Food Facts API limits and versions: https://openfoodfacts.github.io/openfoodfacts-server/api
+- Green-Score name: https://world.openfoodfacts.org/green-score
+- Green-Score grades and exclusions: https://world.openfoodfacts.org/green-score-methodology
+- Open Food Facts licence: https://support.openfoodfacts.org/help/en-gb/12-api-data-reuse/94-are-there-conditions-to-use-the-api
+- Apple review rules: https://developer.apple.com/app-store/review/guidelines/
+- Apple build requirements: https://developer.apple.com/support/upcoming-requirements/ and https://developer.apple.com/app-store/submitting/
+- EU directive: https://transition-pathways.europa.eu/legislation/directive-eu-2024825-empowering-consumer-green-transition

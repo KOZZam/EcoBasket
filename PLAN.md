@@ -33,7 +33,7 @@ Open Food Facts allows 15 product lookups a minute per IP address. Through our s
 
 ## Phase 0: Prepare
 
-- [ ] **0.1 Back up the work (You approve the push).** Two commits on `project-cleanup` exist only on the Mac.
+- [x] **0.1 Back up the work (You approve the push).** Pushed 15 Dec 2026; GitHub matches the Mac. Two commits on `project-cleanup` exist only on the Mac.
   Check: GitHub shows the same latest commit as the Mac.
 - [ ] **0.2 Free up disk space (You).** The Mac was too full to start a 17 GB workspace on 15 December, and Xcode and iPhone builds need space too.
   Check: `flutter doctor` reports no problems for iOS.

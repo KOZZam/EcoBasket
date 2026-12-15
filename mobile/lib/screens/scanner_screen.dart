@@ -28,13 +28,24 @@ class _ScannerScreenState extends State<ScannerScreen> {
   }
 
   Future<void> _handleBarcode(BarcodeCapture barcodeCapture) async {
-    if (_isProcessing) return;
-
     final List<Barcode> barcodes = barcodeCapture.barcodes;
     if (barcodes.isEmpty) return;
-
     final String? code = barcodes.first.rawValue;
     if (code == null || code == _lastScannedCode) return;
+    await _lookUp(code);
+  }
+
+  /// For when the camera can't read a code, or there is no camera.
+  Future<void> _typeBarcode() async {
+    final code = await showDialog<String>(
+      context: context,
+      builder: (_) => const _BarcodeDialog(),
+    );
+    if (code != null && code.trim().isNotEmpty) await _lookUp(code.trim());
+  }
+
+  Future<void> _lookUp(String code) async {
+    if (_isProcessing) return;
 
     setState(() {
       _isProcessing = true;
@@ -97,6 +108,11 @@ class _ScannerScreenState extends State<ScannerScreen> {
       appBar: AppBar(
         title: const Text('Scan Product'),
         actions: [
+          IconButton(
+            tooltip: 'Type barcode',
+            icon: const Icon(Icons.keyboard, color: Colors.white),
+            onPressed: _typeBarcode,
+          ),
           IconButton(
             icon: const Icon(Icons.flash_on, color: Colors.white),
             onPressed: () => controller.toggleTorch(),
@@ -182,8 +198,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
 class ScannerOverlay extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
+    final path = Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
 
     final cutoutSize = size.width * 0.7;
     final left = (size.width - cutoutSize) / 2;
@@ -266,5 +281,42 @@ class ScannerOverlay extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+class _BarcodeDialog extends StatefulWidget {
+  const _BarcodeDialog();
 
+  @override
+  State<_BarcodeDialog> createState() => _BarcodeDialogState();
+}
 
+class _BarcodeDialogState extends State<_BarcodeDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Type barcode'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        decoration:
+            const InputDecoration(hintText: 'The numbers under the barcode'),
+        onSubmitted: (value) => Navigator.pop(context, value),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel')),
+        TextButton(
+            onPressed: () => Navigator.pop(context, _controller.text),
+            child: const Text('Look up')),
+      ],
+    );
+  }
+}

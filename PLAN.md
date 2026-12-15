@@ -31,6 +31,16 @@ Open Food Facts allows 15 product lookups a minute per IP address. Through our s
 
 **Why D5.** Open Food Facts renamed Eco-Score to Green-Score at the end of 2024, after a complaint that "eco" could be confused with organic. The A–E idea is unchanged.
 
+## Web app test (added 15 December 2026)
+
+Thought experiment: launch as a web app at a subdomain of acreative.at instead of, or before, the App Store. Same Flutter code; Phases 5 and 6 would mostly be replaced by hosting, a home-screen icon and an Impressum.
+
+- [x] **W.1 Make the web build work.** Done 15 Dec 2026: Open Food Facts accepts browser requests (CORS) and the `X-User-Agent` header; product photos load; the basket survives a reload. Added "Type barcode" in the scanner, and a browser-specific camera message. Rendering engine served from our own site (`--no-web-resources-cdn`); offline cache off for testing (`--pwa-strategy=none`). Temporary icon from the MVP 3 logo.
+- [ ] **W.2 Host the test** at ecobasket.acreative.at (You approve the host; you add the DNS record at GoDaddy, where acreative.at's DNS is).
+- [ ] **W.3 Test on a real iPhone in Safari (You):** camera permission, scanning speed, Add to Home Screen, data kept after a few days.
+- [ ] **W.4 Before a real launch:** bundle Poppins and Chewy (the build fetches Roboto from fonts.gstatic.com), self-host the scanner's ZXing script (now from unpkg.com), add an Impressum, update the privacy policy for a website, and ask people to add it to the Home Screen (Safari deletes site data after 7 days without a visit otherwise).
+- [ ] **W.5 Decide: web first, App Store, or both (You).**
+
 ## Phase 0: Prepare
 
 - [x] **0.1 Back up the work (You approve the push).** Pushed 15 Dec 2026; GitHub matches the Mac. Two commits on `project-cleanup` exist only on the Mac.

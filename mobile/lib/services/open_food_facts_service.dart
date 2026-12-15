@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -53,7 +54,9 @@ class OpenFoodFactsService {
     final http.Response response;
     try {
       response = await _client.get(productUri(code), headers: {
-        'User-Agent': ApiConfig.userAgent,
+        // Browsers don't let pages set User-Agent; Open Food Facts accepts
+        // X-User-Agent from web apps instead.
+        (kIsWeb ? 'X-User-Agent' : 'User-Agent'): ApiConfig.userAgent,
         ...ApiConfig.offStagingAuth,
       }).timeout(ApiConfig.timeout);
     } on TimeoutException {

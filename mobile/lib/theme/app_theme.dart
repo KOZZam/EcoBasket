@@ -18,6 +18,22 @@ abstract final class AppColors {
   /// Darker grey clouds on Home.
   static const cloudDark = Color(0xFF929292);
   static const cloudMid = Color(0xFFC7D4DD);
+
+  /// Top of the Home sky.
+  static const skyTop = Color(0xFF8CBDDB);
+
+  /// Soft orange: the search box border and the scanner hint bubble.
+  static const orangeSoft = Color(0xFFFFA587);
+  static const orangeMist = Color(0xE6FFE9E3);
+
+  /// Navy see-through: shadows and buttons over the camera.
+  static const navyShadow = Color(0x220C1739);
+  static const navyTint = Color(0x330C1739);
+  static const navyGlass = Color(0x990C1739);
+
+  /// The light highlight behind the current tab in the navigation bar.
+  static const highlight = Color(0x55FFFFFF);
+  static const camera = Colors.black;
 }
 
 /// Chewy for headings, Poppins for everything else. Both are bundled in
@@ -30,10 +46,10 @@ abstract final class AppText {
       fontFamily: heading, fontSize: 32, color: AppColors.navy, height: 1.1);
   static const section = TextStyle(
       fontFamily: heading, fontSize: 24, color: AppColors.navy, height: 1.15);
-  static const label = TextStyle(
-      fontFamily: body, fontSize: 14, color: AppColors.navy);
-  static const small = TextStyle(
-      fontFamily: body, fontSize: 12, color: AppColors.muted);
+  static const label =
+      TextStyle(fontFamily: body, fontSize: 14, color: AppColors.navy);
+  static const small =
+      TextStyle(fontFamily: body, fontSize: 12, color: AppColors.muted);
   static const strong = TextStyle(
       fontFamily: body,
       fontSize: 14,
@@ -57,14 +73,13 @@ ThemeData buildAppTheme() {
   );
   final base = ThemeData(
       colorScheme: scheme, useMaterial3: true, fontFamily: AppText.body);
-  final pill =
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+  final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
   const buttonText = TextStyle(
       fontFamily: AppText.body, fontSize: 16, fontWeight: FontWeight.w700);
   return base.copyWith(
     scaffoldBackgroundColor: AppColors.white,
-    textTheme: base.textTheme.apply(
-        bodyColor: AppColors.navy, displayColor: AppColors.navy),
+    textTheme: base.textTheme
+        .apply(bodyColor: AppColors.navy, displayColor: AppColors.navy),
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.white,
       foregroundColor: AppColors.navy,

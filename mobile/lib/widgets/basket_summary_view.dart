@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/basket.dart';
+import '../theme/app_theme.dart';
 import 'green_score_badge.dart';
 
 /// How a basket splits across A+ to F, the share rated A or B, and how many
@@ -12,15 +13,14 @@ class BasketSummaryView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final grades =
-        summary.byGrade.entries.where((e) => e.value > 0).toList();
+    final grades = summary.byGrade.entries.where((e) => e.value > 0).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (summary.goodSharePercent != null)
           Text(
             '${summary.goodSharePercent} rated A or B',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: AppText.strong.copyWith(fontSize: 18),
           ),
         if (grades.isNotEmpty) ...[
           const SizedBox(height: 8),
@@ -34,7 +34,7 @@ class BasketSummaryView extends StatelessWidget {
                   children: [
                     GreenScoreBadge(e.key, size: 28),
                     const SizedBox(width: 4),
-                    Text('× ${e.value}'),
+                    Text('× ${e.value}', style: AppText.label),
                   ],
                 ),
             ],
@@ -46,7 +46,7 @@ class BasketSummaryView extends StatelessWidget {
             summary.notRated == 1
                 ? '1 product is not rated and not counted.'
                 : '${summary.notRated} products are not rated and not counted.',
-            style: TextStyle(color: Colors.grey[700]),
+            style: AppText.small,
           ),
         ],
       ],

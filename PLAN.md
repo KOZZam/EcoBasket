@@ -2,6 +2,8 @@
 
 Written 15 December 2026, from a review of the local `project-cleanup` branch (last commit 5 August 2026).
 
+**Publisher:** A. Creative (Anastasiia Kozlova), admin@acreative.at, +43 660 664 6506. Use this for the support link, privacy policy and App Store Connect contact.
+
 **Goal:** a person scans a food barcode, sees the product's A–E environmental score and contents, and keeps a basket. No account needed.
 
 ## How to use this file
@@ -74,7 +76,7 @@ Fixes two findings: scanning fails for every product, and imported products show
   Use API v3, which Open Food Facts recommends (the Python code uses v2, now deprecated). Send a User-Agent in the form `EcoBasket/1.0 (contact email)`. Request only the fields the app uses, and test against their staging site.
   Carry over the name-language order from `get_product_name` in `app/services.py`.
   Check: 3017620422003 (Nutella), 9009700314135 (mineral water) and 4099200020136 (Schafkäse) return a name and brand.
-  Done 15 Dec 2026 in `services/open_food_facts_service.dart`; passes on staging and production (`flutter test test/live_lookup_test.dart --dart-define=LIVE=true`). Debug builds use staging, release builds use production. Staging has older data (Nutella is E there, F on production) and was slow once. **Open:** the User-Agent says "contact pending"; it needs the support email in `config/api_config.dart`.
+  Done 15 Dec 2026 in `services/open_food_facts_service.dart`; passes on staging and production (`flutter test test/live_lookup_test.dart --dart-define=LIVE=true`). Debug builds use staging, release builds use production. Staging has older data (Nutella is E there, F on production) and was slow once. The User-Agent is `EcoBasket/1.0 (admin@acreative.at)`.
 - [x] **1.2 Replace emissions with the score in the product model.** Remove `productEmissions`; add score grade, Nutri-Score, image and ingredients. Confirm the exact v3 field names against a real response first. The old code read `ecoscore_grade`.
   Check: unit tests cover a full response and one with missing fields.
   Done 15 Dec 2026. v3 still fills only `ecoscore_grade` / `ecoscore_score` for these products (`environmental_score_*` comes back empty), so the model reads the newer fields first and falls back to the old ones. Unit tests use saved production responses in `mobile/test/fixtures/`.

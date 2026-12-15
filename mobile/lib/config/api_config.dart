@@ -24,9 +24,8 @@ class ApiConfig {
       : const {};
 
   /// Open Food Facts asks every app to identify itself with a name, version
-  /// and contact address.
-  /// TODO(plan 1.1): replace "contact pending" with the support email.
-  static const String userAgent = 'EcoBasket/1.0 (contact pending)';
+  /// and contact address. EcoBasket is made by A. Creative.
+  static const String userAgent = 'EcoBasket/1.0 (admin@acreative.at)';
 
   static const Duration timeout = Duration(seconds: 15);
 }

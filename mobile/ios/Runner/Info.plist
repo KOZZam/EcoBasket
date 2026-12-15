@@ -48,8 +48,6 @@
 	<!-- Camera Permission for Barcode Scanning -->
 	<key>NSCameraUsageDescription</key>
 	<string>EcoBasket needs access to your camera to scan product barcodes and help you make sustainable shopping choices.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>EcoBasket needs access to your photo library to save product images.</string>
 </dict>
 </plist>
 

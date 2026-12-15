@@ -149,8 +149,9 @@ Fixes the unprotected accounts. It also removes Apple's account deletion require
 - [ ] **5.2 Set the signing team (You).** None is set in the Xcode project.
 - [ ] **5.3 Replace the default Flutter icon** and launch screen.
 - [ ] **5.4 iPhone only, or iPad too?** The project currently supports both, which means iPad testing and screenshots. Recommended: iPhone only for version 1.
-- [ ] **5.5 Remove the photo library permission** from `Info.plist`, unless a feature needs it.
+- [x] **5.5 Remove the photo library permission** from `Info.plist`, unless a feature needs it. Removed 15 Dec 2026; only the camera permission is left.
 - [ ] **5.6 Build with a current Xcode.** Apple requires Xcode 26 or later now. From April 2027 it requires the iOS 27 SDK and iOS 15 as the minimum version; the project is set to iOS 13. Recommended: move to iOS 15 now.
+  15 Dec 2026: minimum raised to iOS 15 in the Xcode project, `Podfile` and `AppFrameworkInfo.plist`. Still to do: build with Xcode 26 once it's installed (0.2).
 - [ ] **5.7 Write and publish a privacy policy (You approve).** Cover the camera, data kept on the phone, and barcodes sent to Open Food Facts. Link it in the app and in App Store Connect.
 - [ ] **5.8 Fill in Apple's privacy details** and check whether a privacy manifest is needed for the packages used.
 - [ ] **5.9 Check EU rules on sustainability labels (You, with a qualified adviser).** Directive (EU) 2024/825 has applied since 27 September 2026 and restricts labels not based on a certification scheme or a public authority. Whether it covers an independent app showing Green-Score needs a legal answer. Explain in the app where the score comes from either way.

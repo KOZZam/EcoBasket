@@ -1,0 +1,3 @@
+tags:
+  live:
+    # Calls the real Open Food Facts site. See test/live_lookup_test.dart.

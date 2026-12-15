@@ -1,351 +1,196 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
-import '../models/cart.dart';
-import '../services/api_service.dart';
-import '../services/auth_service.dart';
+
+import '../models/basket.dart';
+import '../services/basket_store.dart';
+import '../widgets/basket_summary_view.dart';
+import '../widgets/green_score_badge.dart';
 import 'product_detail_screen.dart';
 
-class CartScreen extends StatefulWidget {
+/// The current basket, kept on the phone (plan 2.1). Task 3.6 restyles it.
+class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
 
-  @override
-  State<CartScreen> createState() => _CartScreenState();
-}
-
-class _CartScreenState extends State<CartScreen> {
-  Cart? _cart;
-  bool _isLoading = true;
-  bool _isConfirming = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadCart();
-  }
-
-  Future<void> _loadCart() async {
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      final authService = Provider.of<AuthService>(context, listen: false);
-      final apiService = Provider.of<ApiService>(context, listen: false);
-      final userId = authService.currentUser?.id;
-
-      if (userId != null) {
-        final cart = await apiService.getOrCreateActiveCart(userId);
-        if (mounted) {
-          setState(() {
-            _cart = cart;
-            _isLoading = false;
-          });
-        }
-      } else {
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load cart: $e')),
-        );
-      }
-    }
-  }
-
-  Future<void> _updateQuantity(int productId, int newQuantity) async {
-    if (_cart == null) return;
-
-    try {
-      final apiService = Provider.of<ApiService>(context, listen: false);
-      await apiService.updateCartItemQuantity(_cart!.id, productId, newQuantity);
-      await _loadCart();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update quantity: $e')),
-        );
-      }
-    }
-  }
-
-  Future<void> _removeItem(int productId) async {
-    if (_cart == null) return;
-
-    try {
-      final apiService = Provider.of<ApiService>(context, listen: false);
-      await apiService.removeFromCart(_cart!.id, productId);
-      await _loadCart();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to remove item: $e')),
-        );
-      }
-    }
-  }
-
-  Future<void> _confirmCart() async {
-    if (_cart == null || _cart!.items.isEmpty) return;
-
-    setState(() {
-      _isConfirming = true;
-    });
-
-    try {
-      final apiService = Provider.of<ApiService>(context, listen: false);
-      await apiService.confirmCart(_cart!.id);
-      
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Cart confirmed! Your impact has been updated.'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        await _loadCart();
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to confirm cart: $e')),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isConfirming = false;
-        });
-      }
-    }
+  Future<void> _saveCart(BuildContext context, BasketStore store) async {
+    final shopName = await showDialog<String>(
+      context: context,
+      builder: (_) => const _ShopNameDialog(),
+    );
+    if (shopName == null) return; // cancelled
+    final cart = await store.saveCart(shopName: shopName);
+    if (cart == null || !context.mounted) return;
+    final share = cart.summary.goodSharePercent;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(share == null
+          ? 'Cart saved.'
+          : 'Cart saved: $share of it rated A or B.'),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Shopping Cart'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadCart,
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _cart == null || _cart!.items.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.shopping_cart_outlined,
-                        size: 80,
-                        color: Colors.grey[400],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Your cart is empty',
-                        style: TextStyle(
-                          fontSize: 18,
-                          color: Colors.grey[600],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Scan products to add them to your cart',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey[500],
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : Column(
-                  children: [
-                    Expanded(
-                      child: ListView.builder(
-                        itemCount: _cart!.items.length,
-                        padding: const EdgeInsets.all(16),
-                        itemBuilder: (context, index) {
-                          final item = _cart!.items[index];
-                          if (item.product == null) {
-                            return const SizedBox.shrink();
-                          }
+    final store = context.watch<BasketStore>();
+    final items = store.basket;
 
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.all(12),
-                              leading: Container(
-                                width: 60,
-                                height: 60,
-                                decoration: BoxDecoration(
-                                  color: Colors.grey[200],
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Icon(Icons.shopping_bag),
-                              ),
-                              title: Text(
-                                item.product!.name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              subtitle: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Green-Score: ${item.product!.greenScore.label}',
-                                    style: TextStyle(
-                                      color: Colors.orange[700],
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(Icons.remove_circle_outline),
-                                    onPressed: item.quantity > 1
-                                        ? () => _updateQuantity(
-                                            item.productId, item.quantity - 1)
-                                        : null,
-                                  ),
-                                  Text(
-                                    '${item.quantity}',
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.add_circle_outline),
-                                    onPressed: () => _updateQuantity(
-                                        item.productId, item.quantity + 1),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.delete_outline),
-                                    color: Colors.red,
-                                    onPressed: () => _removeItem(item.productId),
-                                  ),
-                                ],
-                              ),
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => ProductDetailScreen(
-                                      product: item.product!,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    // Summary Card
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.1),
-                            blurRadius: 4,
-                            offset: const Offset(0, -2),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Total Items:',
-                                style: TextStyle(fontSize: 16),
-                              ),
-                              Text(
-                                '${_cart!.itemCount}',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Total Emissions:',
-                                style: TextStyle(fontSize: 16),
-                              ),
-                              Text(
-                                '${NumberFormat('#,##0.00').format(_cart!.totalEmissions)} kg CO₂',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.orange[700],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 50,
-                            child: ElevatedButton(
-                              onPressed:
-                                  _isConfirming ? null : _confirmCart,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF4CAF50),
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: _isConfirming
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor: AlwaysStoppedAnimation<Color>(
-                                            Colors.white),
-                                      ),
-                                    )
-                                  : const Text(
-                                      'Confirm Cart',
-                                      style: TextStyle(fontSize: 18),
-                                    ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Basket')),
+      body: items.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.shopping_basket_outlined,
+                        size: 80, color: Colors.grey[400]),
+                    const SizedBox(height: 16),
+                    const Text('Your basket is empty',
+                        style: TextStyle(fontSize: 18)),
+                    const SizedBox(height: 8),
+                    Text('Scan products to add them.',
+                        style: TextStyle(color: Colors.grey[700])),
                   ],
                 ),
+              ),
+            )
+          : Column(
+              children: [
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: items.length,
+                    padding: const EdgeInsets.all(16),
+                    itemBuilder: (context, index) =>
+                        _BasketItemTile(items[index], store),
+                  ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Color(0x1A000000),
+                            blurRadius: 4,
+                            offset: Offset(0, -2)),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        BasketSummaryView(store.basketSummary),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton(
+                            onPressed: () => _saveCart(context, store),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF4CAF50),
+                              foregroundColor: Colors.white,
+                            ),
+                            child: const Text('Save cart',
+                                style: TextStyle(fontSize: 18)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
 
+class _BasketItemTile extends StatelessWidget {
+  const _BasketItemTile(this.item, this.store);
 
+  final BasketItem item;
+  final BasketStore store;
 
+  @override
+  Widget build(BuildContext context) {
+    final product = item.product;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(12),
+        leading: GreenScoreBadge(product.greenScore),
+        title: Text(product.name,
+            style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: product.brand == null ? null : Text(product.brand!),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: item.quantity > 1 ? 'One less' : 'Remove',
+              icon: Icon(item.quantity > 1
+                  ? Icons.remove_circle_outline
+                  : Icons.delete_outline),
+              onPressed: () => store.setQuantity(product, item.quantity - 1),
+            ),
+            Text('${item.quantity}',
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            IconButton(
+              tooltip: 'One more',
+              icon: const Icon(Icons.add_circle_outline),
+              onPressed: () => store.setQuantity(product, item.quantity + 1),
+            ),
+          ],
+        ),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => ProductDetailScreen(product: product)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks for an optional shop name. Returns null when cancelled.
+class _ShopNameDialog extends StatefulWidget {
+  const _ShopNameDialog();
+
+  @override
+  State<_ShopNameDialog> createState() => _ShopNameDialogState();
+}
+
+class _ShopNameDialogState extends State<_ShopNameDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Save cart'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(
+          labelText: 'Shop (optional)',
+          hintText: 'For example Billa am Naschmarkt',
+        ),
+        onSubmitted: (value) => Navigator.pop(context, value),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel')),
+        TextButton(
+            onPressed: () => Navigator.pop(context, _controller.text),
+            child: const Text('Save')),
+      ],
+    );
+  }
+}

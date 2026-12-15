@@ -83,26 +83,32 @@ Fixes two findings: scanning fails for every product, and imported products show
 - [x] **1.3 Handle every score value.** The official method also has A+ and F. Show A+ as A and F as E, or show them as they are: choose once and write it here. Mineral water, spring water and soft drinks are not scored, so show "Not rated", never an E or a zero.
   Check: unit tests for A+, A–E, F, not applicable, unknown and missing.
   **Chosen: show A+ and F as they are**, so the app matches the Open Food Facts page it links to (Nutella is F there). The badge needs 7 letters plus "Not rated". `isGoodChoice` counts A+, A and B. In `models/green_score.dart`.
-- [ ] **1.4 Remove kg CO₂ everywhere:** product page, basket, home and profile.
+- [x] **1.4 Remove kg CO₂ everywhere:** product page, basket, home and profile.
   Check: searching `mobile/lib` for `CO₂` and `emissions` finds nothing.
   15 Dec 2026: removed from the product model, product page and basket items. Still left: basket total, home and profile, which read kg from the server; they go with phase 2 (2.1–2.3).
+  Done 15 Dec 2026: the basket total, Home and Settings no longer show kg; `grep` finds no `CO₂` or `emissions` in `mobile/lib`.
 - [x] **1.5 Give clear scan messages** for: product not found, no internet, too many requests, camera permission denied. Today every failure says "Product not found" plus raw error text.
   Check: each case seen in the simulator or a test.
   Done 15 Dec 2026 in `services/scan_messages.dart`, covered by `test/scan_messages_test.dart`. The camera message shows through the scanner's `errorBuilder`; look at it on screen once the simulator runs (0.7).
-- [ ] **1.6 Credit Open Food Facts** with a link wherever its data appears. Its licence (ODbL) requires attribution. It also requires sharing alike, so don't mix in product data from other sources.
+- [x] **1.6 Credit Open Food Facts** with a link wherever its data appears. Its licence (ODbL) requires attribution. It also requires sharing alike, so don't mix in product data from other sources.
+  Done 15 Dec 2026: "Data from Open Food Facts (ODbL)" on the product page links to the product's own page; Settings credits Open Food Facts and links to how the Green-Score works. Uses `url_launcher`.
 
 ## Phase 2: Remove login and keep data on the phone
 
 Fixes the unprotected accounts. It also removes Apple's account deletion requirement, which applies only to apps with sign-up.
 
-- [ ] **2.1 Store the basket, finished carts and scan history on the phone.** The basket and history are tied to a user ID on the server today.
+- [x] **2.1 Store the basket, finished carts and scan history on the phone.** The basket and history are tied to a user ID on the server today.
   Check: all three survive closing and reopening the app.
-- [ ] **2.2 Remove login.** Delete `login_screen.dart`, `auth_service.dart`, `models/user.dart` and `AuthWrapper`. Remove user IDs from the scanner, product, basket, home and profile screens.
+  Done 15 Dec 2026 in `services/basket_store.dart` (SharedPreferences). `test/basket_test.dart` reopens the store and checks all three are still there.
+- [x] **2.2 Remove login.** Delete `login_screen.dart`, `auth_service.dart`, `models/user.dart` and `AuthWrapper`. Remove user IDs from the scanner, product, basket, home and profile screens.
   Check: a fresh install opens on Home, and `flutter analyze` is clean.
-- [ ] **2.3 Replace "emissions avoided".** The old logic was backwards: the plastic product earned 1.3 kg and the eco one earned 0. It also can't work without kg values.
+  Done 15 Dec 2026. Also deleted `api_service.dart` and `models/cart.dart`, which only talked to the Flask server (D4). The Flask code (`app/`, `run.py` and so on) is still in the repo: ask before removing it. `test/widget_test.dart` checks a fresh install opens on Home.
+- [x] **2.3 Replace "emissions avoided".** The old logic was backwards: the plastic product earned 1.3 kg and the eco one earned 0. It also can't work without kg values.
   Proposed: show how the basket splits across A–E, and the share rated A or B. Leave out "Not rated" items and say how many there are.
   Check: a test where swapping a D product for an A product improves the result.
-- [ ] **2.4 Add "Clear my data"** to remove the basket and history from the phone.
+  Done 15 Dec 2026: the basket, saved carts and Home show the split across grades and the share rated A+, A or B; not rated items are counted apart. Home shows this month, this year and since the first saved cart.
+- [x] **2.4 Add "Clear my data"** to remove the basket and history from the phone.
+  Done 15 Dec 2026 in Settings, with a confirmation step. Covered by a widget test.
 
 ## Phase 3: New UI from Figma
 
@@ -121,13 +127,15 @@ Fixes the unprotected accounts. It also removes Apple's account deletion require
 - [ ] **3.8 Search** (Figma 4.2). Open Food Facts allows 10 searches a minute, so search on submit, not on every letter.
 - [ ] **3.9 Settings and loading screens** (Figma 10, 1), and remove every "coming soon" message. Apple expects placeholder content to be gone.
   Covers Settings, Help & Support with a working contact, and Scan History, which Figma doesn't show: add it or drop it.
+  15 Dec 2026, ahead of the redesign: no "coming soon" left. Settings has a working contact (admin@acreative.at). Scan History is built as a plain list (Home > Scan history); drop it if you'd rather not have it. Search was removed from Home until 3.8 builds it.
 - [ ] **3.10 Compare with Figma.** Put a simulator screenshot next to each Figma screen and fix the differences. Also check the smallest supported iPhone, large text and VoiceOver labels.
   Check: Anastasiia approves each screen.
 
 ## Phase 4: Quality
 
-- [ ] **4.1 Fix the test suite.** `widget_test.dart` uses `MyApp`, but the app class is `EcoBasketApp`, so it can't compile. The scripts in `compl_tests/` only print results and are ignored by git.
+- [x] **4.1 Fix the test suite.** `widget_test.dart` uses `MyApp`, but the app class is `EcoBasketApp`, so it can't compile. The scripts in `compl_tests/` only print results and are ignored by git.
   Check: `flutter test` passes, covering score, basket and lookup.
+  Done 15 Dec 2026: `flutter test` passes (42 tests, plus 3 live tests skipped unless `--dart-define=LIVE=true`). `compl_tests/` is untouched.
 - [ ] **4.2 Remove unused packages.** `dio`, `uuid` and `flutter_svg` are not imported today. Check again after phase 3.
 - [ ] **4.3 Update the README.** It describes the Flask setup and the wrong port (5000; the code uses 5001).
 - [ ] **4.4 Test on a real iPhone (You).** Scan at least 20 products from an Austrian supermarket. Record how many were found and how many had a score.

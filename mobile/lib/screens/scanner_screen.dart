@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:provider/provider.dart';
+import '../services/basket_store.dart';
+import '../services/links.dart';
 import '../services/open_food_facts_service.dart';
 import '../services/scan_messages.dart';
 import 'product_detail_screen.dart';
@@ -42,6 +45,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
       final product = await _openFoodFacts.lookUp(code);
 
       if (!mounted) return;
+      await context.read<BasketStore>().recordScan(product);
+      if (!mounted) return;
 
       // Navigate to product detail screen
       Navigator.push(
@@ -58,7 +63,15 @@ class _ScannerScreenState extends State<ScannerScreen> {
         SnackBar(
           content: Text(lookupErrorMessage(e)),
           backgroundColor: Colors.red,
-          duration: const Duration(seconds: 3),
+          duration: Duration(seconds: e is ProductNotFound ? 6 : 3),
+          // Nobody is notified of missing products; anyone can add them.
+          action: e is ProductNotFound
+              ? SnackBarAction(
+                  label: 'Add it',
+                  textColor: Colors.white,
+                  onPressed: () => openLink(context, Links.addProduct(code)),
+                )
+              : null,
         ),
       );
     } finally {

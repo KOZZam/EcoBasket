@@ -1,0 +1,32 @@
+{
+    "code": "9009700314135",
+    "errors": [],
+    "product": {
+        "brands": "V\u00f6slauer",
+        "categories_tags": [
+            "en:beverages-and-beverages-preparations",
+            "en:beverages",
+            "en:waters",
+            "en:carbonated-drinks",
+            "en:spring-waters",
+            "en:mineral-waters",
+            "en:carbonated-waters",
+            "it:A"
+        ],
+        "code": "9009700314135",
+        "ecoscore_grade": "not-applicable",
+        "image_front_url": "https://images.openfoodfacts.org/images/products/900/970/031/4135/front_it.3.400.jpg",
+        "image_url": "https://images.openfoodfacts.org/images/products/900/970/031/4135/front_it.3.400.jpg",
+        "nutriscore_grade": "a",
+        "product_name": "Mineralwasser",
+        "product_name_en": "Mineralwasser",
+        "quantity": "1.5l"
+    },
+    "result": {
+        "id": "product_found",
+        "lc_name": "Product found",
+        "name": "Product found"
+    },
+    "status": "success",
+    "warnings": []
+}

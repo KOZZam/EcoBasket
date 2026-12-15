@@ -1,10 +1,7 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:provider/provider.dart';
-import '../services/api_service.dart';
-import '../services/auth_service.dart';
-import '../models/product.dart';
+import '../services/open_food_facts_service.dart';
+import '../services/scan_messages.dart';
 import 'product_detail_screen.dart';
 
 class ScannerScreen extends StatefulWidget {
@@ -16,12 +13,14 @@ class ScannerScreen extends StatefulWidget {
 
 class _ScannerScreenState extends State<ScannerScreen> {
   final MobileScannerController controller = MobileScannerController();
+  final OpenFoodFactsService _openFoodFacts = OpenFoodFactsService();
   bool _isProcessing = false;
   String? _lastScannedCode;
 
   @override
   void dispose() {
     controller.dispose();
+    _openFoodFacts.close();
     super.dispose();
   }
 
@@ -39,22 +38,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
       _lastScannedCode = code;
     });
 
-    // Haptic feedback
-    if (Platform.isIOS) {
-      // You can add haptic feedback here
-    }
-
     try {
-      final authService = Provider.of<AuthService>(context, listen: false);
-      final apiService = Provider.of<ApiService>(context, listen: false);
-      final userId = authService.currentUser?.id;
-
-      // Scan the product
-      final result = await apiService.scanProduct(code, userId);
-      final product = Product.fromJson(result['product']);
-      final alternatives = (result['alternatives'] as List)
-          .map((alt) => SustainableAlternative.fromJson(alt))
-          .toList();
+      final product = await _openFoodFacts.lookUp(code);
 
       if (!mounted) return;
 
@@ -62,11 +47,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => ProductDetailScreen(
-            product: product,
-            alternatives: alternatives,
-            scannedBarcode: code,
-          ),
+          builder: (context) => ProductDetailScreen(product: product),
         ),
       );
     } catch (e) {
@@ -75,9 +56,9 @@ class _ScannerScreenState extends State<ScannerScreen> {
       // Show error message
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Product not found: ${e.toString()}'),
+          content: Text(lookupErrorMessage(e)),
           backgroundColor: Colors.red,
-          duration: const Duration(seconds: 2),
+          duration: const Duration(seconds: 3),
         ),
       );
     } finally {
@@ -118,6 +99,16 @@ class _ScannerScreenState extends State<ScannerScreen> {
           MobileScanner(
             controller: controller,
             onDetect: _handleBarcode,
+            errorBuilder: (context, error, child) => Container(
+              color: Colors.black,
+              padding: const EdgeInsets.all(32),
+              alignment: Alignment.center,
+              child: Text(
+                cameraErrorMessage(error.errorCode),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 16),
+              ),
+            ),
           ),
           if (_isProcessing)
             Container(
@@ -178,11 +169,6 @@ class _ScannerScreenState extends State<ScannerScreen> {
 class ScannerOverlay extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3;
-
     final path = Path()
       ..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
 

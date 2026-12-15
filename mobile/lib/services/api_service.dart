@@ -1,13 +1,13 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
-import '../config/api_config.dart';
 import '../models/user.dart';
-import '../models/product.dart';
 import '../models/cart.dart';
 
 class ApiService extends ChangeNotifier {
-  static const String baseUrl = ApiConfig.baseUrl;
+  // Old Flask server. Phase 2 removes the remaining user and cart calls
+  // and this class with them (decision D4).
+  static const String baseUrl = 'http://localhost:5001/api';
   
   // Helper method to get full URL
   String _url(String endpoint) => '$baseUrl$endpoint'; //взывает к ендпоинту на сервере, например, /users или /products 
@@ -88,75 +88,6 @@ Future<User?> getUserByEmail(String email) async {
       return (data['total_impact'] ?? 0).toDouble();
     } else {
       throw Exception('Failed to get user impact: ${response.body}');
-    }
-  }
-
-  // Product endpoints
-  Future<Product> getProductByBarcode(String barcode) async {
-    final response = await http.get(Uri.parse(_url('/products/barcode/$barcode')));
-
-    if (response.statusCode == 200) {
-      return Product.fromJson(jsonDecode(response.body));
-    } else {
-      throw Exception('Product not found');
-    }
-  }
-
-  Future<Product> getProduct(int productId) async {
-    final response = await http.get(Uri.parse(_url('/products/$productId')));
-
-    if (response.statusCode == 200) {
-      return Product.fromJson(jsonDecode(response.body));
-    } else {
-      throw Exception('Product not found');
-    }
-  }
-
-  Future<List<SustainableAlternative>> getAlternatives(int productId) async {
-    final response = await http.get(
-      Uri.parse(_url('/products/$productId/alternatives')),
-    );
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      return (data['alternatives'] as List)
-          .map((alt) => SustainableAlternative.fromJson(alt))
-          .toList();
-    } else {
-      return [];
-    }
-  }
-
-  Future<List<Product>> searchProducts(String query, {int limit = 20}) async {
-    final response = await http.get(
-      Uri.parse(_url('/products/search?q=$query&limit=$limit')),
-    );
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      return (data['products'] as List)
-          .map((p) => Product.fromJson(p))
-          .toList();
-    } else {
-      return [];
-    }
-  }
-
-  // Scan endpoints
-  Future<Map<String, dynamic>> scanProduct(String barcode, int? userId) async {
-    final response = await http.post(
-      Uri.parse(_url('/scan')),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'barcode': barcode,
-        if (userId != null) 'user_id': userId,
-      }),
-    );
-
-    if (response.statusCode == 200) {
-      return jsonDecode(response.body);
-    } else {
-      throw Exception('Failed to scan product: ${response.body}');
     }
   }
 

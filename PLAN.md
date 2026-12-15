@@ -70,18 +70,23 @@ Figma's MVP 3 is built around g CO₂e, which D2 drops, and some screens need an
 
 Fixes two findings: scanning fails for every product, and imported products show "0.00 kg CO₂".
 
-- [ ] **1.1 Look up products directly in Open Food Facts** from `mobile/lib/services/`.
+- [x] **1.1 Look up products directly in Open Food Facts** from `mobile/lib/services/`.
   Use API v3, which Open Food Facts recommends (the Python code uses v2, now deprecated). Send a User-Agent in the form `EcoBasket/1.0 (contact email)`. Request only the fields the app uses, and test against their staging site.
   Carry over the name-language order from `get_product_name` in `app/services.py`.
   Check: 3017620422003 (Nutella), 9009700314135 (mineral water) and 4099200020136 (Schafkäse) return a name and brand.
-- [ ] **1.2 Replace emissions with the score in the product model.** Remove `productEmissions`; add score grade, Nutri-Score, image and ingredients. Confirm the exact v3 field names against a real response first. The old code read `ecoscore_grade`.
+  Done 15 Dec 2026 in `services/open_food_facts_service.dart`; passes on staging and production (`flutter test test/live_lookup_test.dart --dart-define=LIVE=true`). Debug builds use staging, release builds use production. Staging has older data (Nutella is E there, F on production) and was slow once. **Open:** the User-Agent says "contact pending"; it needs the support email in `config/api_config.dart`.
+- [x] **1.2 Replace emissions with the score in the product model.** Remove `productEmissions`; add score grade, Nutri-Score, image and ingredients. Confirm the exact v3 field names against a real response first. The old code read `ecoscore_grade`.
   Check: unit tests cover a full response and one with missing fields.
-- [ ] **1.3 Handle every score value.** The official method also has A+ and F. Show A+ as A and F as E, or show them as they are: choose once and write it here. Mineral water, spring water and soft drinks are not scored, so show "Not rated", never an E or a zero.
+  Done 15 Dec 2026. v3 still fills only `ecoscore_grade` / `ecoscore_score` for these products (`environmental_score_*` comes back empty), so the model reads the newer fields first and falls back to the old ones. Unit tests use saved production responses in `mobile/test/fixtures/`.
+- [x] **1.3 Handle every score value.** The official method also has A+ and F. Show A+ as A and F as E, or show them as they are: choose once and write it here. Mineral water, spring water and soft drinks are not scored, so show "Not rated", never an E or a zero.
   Check: unit tests for A+, A–E, F, not applicable, unknown and missing.
+  **Chosen: show A+ and F as they are**, so the app matches the Open Food Facts page it links to (Nutella is F there). The badge needs 7 letters plus "Not rated". `isGoodChoice` counts A+, A and B. In `models/green_score.dart`.
 - [ ] **1.4 Remove kg CO₂ everywhere:** product page, basket, home and profile.
   Check: searching `mobile/lib` for `CO₂` and `emissions` finds nothing.
-- [ ] **1.5 Give clear scan messages** for: product not found, no internet, too many requests, camera permission denied. Today every failure says "Product not found" plus raw error text.
+  15 Dec 2026: removed from the product model, product page and basket items. Still left: basket total, home and profile, which read kg from the server; they go with phase 2 (2.1–2.3).
+- [x] **1.5 Give clear scan messages** for: product not found, no internet, too many requests, camera permission denied. Today every failure says "Product not found" plus raw error text.
   Check: each case seen in the simulator or a test.
+  Done 15 Dec 2026 in `services/scan_messages.dart`, covered by `test/scan_messages_test.dart`. The camera message shows through the scanner's `errorBuilder`; look at it on screen once the simulator runs (0.7).
 - [ ] **1.6 Credit Open Food Facts** with a link wherever its data appears. Its licence (ODbL) requires attribution. It also requires sharing alike, so don't mix in product data from other sources.
 
 ## Phase 2: Remove login and keep data on the phone

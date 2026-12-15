@@ -197,7 +197,7 @@ class _CartScreenState extends State<CartScreen> {
                                 child: const Icon(Icons.shopping_bag),
                               ),
                               title: Text(
-                                item.product!.productName,
+                                item.product!.name,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -207,7 +207,7 @@ class _CartScreenState extends State<CartScreen> {
                                 children: [
                                   const SizedBox(height: 4),
                                   Text(
-                                    '${NumberFormat('#,##0.00').format(item.product!.productEmissions)} kg CO₂',
+                                    'Green-Score: ${item.product!.greenScore.label}',
                                     style: TextStyle(
                                       color: Colors.orange[700],
                                       fontWeight: FontWeight.w500,
@@ -250,7 +250,6 @@ class _CartScreenState extends State<CartScreen> {
                                   MaterialPageRoute(
                                     builder: (context) => ProductDetailScreen(
                                       product: item.product!,
-                                      alternatives: const [],
                                     ),
                                   ),
                                 );

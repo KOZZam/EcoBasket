@@ -1,0 +1,38 @@
+{
+    "code": "4099200020136",
+    "errors": [],
+    "product": {
+        "brands": "Hofer",
+        "categories_tags": [
+            "en:dairies",
+            "en:fermented-foods",
+            "en:fermented-milk-products",
+            "en:cheeses",
+            "en:sheep-s-milk-cheeses"
+        ],
+        "code": "4099200020136",
+        "ecoscore_grade": "e",
+        "ecoscore_score": 25,
+        "generic_name": "",
+        "generic_name_de": "",
+        "image_front_url": "https://images.openfoodfacts.org/images/products/409/920/002/0136/front_de.19.400.jpg",
+        "image_url": "https://images.openfoodfacts.org/images/products/409/920/002/0136/front_de.19.400.jpg",
+        "ingredients_text": "Weichk\u00e4se in Salzlake gereift, aus pasteurisierter Schafmilch",
+        "ingredients_text_de": "Weichk\u00e4se in Salzlake gereift, aus pasteurisierter Schafmilch",
+        "labels_tags": [],
+        "nutriscore_grade": "c",
+        "packaging_tags": [
+            "en:plastic"
+        ],
+        "product_name": "Schafk\u00e4se",
+        "product_name_de": "Schafk\u00e4se",
+        "quantity": "200g"
+    },
+    "result": {
+        "id": "product_found",
+        "lc_name": "Product found",
+        "name": "Product found"
+    },
+    "status": "success",
+    "warnings": []
+}

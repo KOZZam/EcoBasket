@@ -69,12 +69,17 @@ class _ScannerScreenState extends State<ScannerScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      // Show error message
-      ScaffoldMessenger.of(context).showSnackBar(
+      // One short message at a time; it closes by itself after 3 seconds,
+      // even with the "Add it" button (Flutter keeps those open by default).
+      final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+      messenger.showSnackBar(
         SnackBar(
           content: Text(lookupErrorMessage(e)),
           backgroundColor: Colors.red,
-          duration: Duration(seconds: e is ProductNotFound ? 6 : 3),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          duration: const Duration(seconds: 3),
+          persist: false,
           // Nobody is notified of missing products; anyone can add them.
           action: e is ProductNotFound
               ? SnackBarAction(
@@ -90,9 +95,11 @@ class _ScannerScreenState extends State<ScannerScreen> {
         setState(() {
           _isProcessing = false;
         });
-        // Reset after a delay to allow scanning again
-        Future.delayed(const Duration(seconds: 2), () {
-          if (mounted) {
+        // The camera keeps seeing the same code while it's in view. Ignore
+        // it for a while so the same message doesn't pop up again and again.
+        final scanned = _lastScannedCode;
+        Future.delayed(const Duration(seconds: 8), () {
+          if (mounted && _lastScannedCode == scanned) {
             setState(() {
               _lastScannedCode = null;
             });

@@ -37,8 +37,9 @@ Open Food Facts allows 15 product lookups a minute per IP address. Through our s
   Check: GitHub shows the same latest commit as the Mac.
 - [ ] **0.2 Free up disk space (You).** The Mac was too full to start a 17 GB workspace on 15 December, and Xcode and iPhone builds need space too.
   Check: `flutter doctor` reports no problems for iOS.
-- [ ] **0.3 Export the Figma artwork (You)** into a `design/` folder: each MVP 3 screen as PNG at 2x, plus the logo, basket, clouds, fruit and menu icons as SVG.
+- [x] **0.3 Export the Figma artwork (You)** into a `design/` folder: each MVP 3 screen as PNG at 2x, plus the logo, basket, clouds, fruit and menu icons as SVG.
   The Figma plan is Starter, and its limit on Claude's Figma calls was reached during this review. With the exports, the work doesn't stop when that happens again.
+  15 Dec 2026: exported as SVG; copied to `design/MVP3/` with PNG renders. `design/` is git-ignored because the repo is public and the profile and sign-up screens contain personal data. Fonts: Chewy (headings) and Poppins (text). Fruit icons are Twemoji (CC-BY 4.0: needs a credit in the app).
 - [x] **0.4 Confirm the screen map (You).** See "Screen map" below. Accepted as proposed, 15 Dec 2026.
 - [x] **0.5 Confirm D4 to D7 (You).** All confirmed 15 Dec 2026.
 - [ ] **0.6 Start the Apple Developer Program enrolment (You).** It is needed for TestFlight and can take time to approve.

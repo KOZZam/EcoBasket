@@ -58,3 +58,6 @@ instance/
 # VS Code Workspace 
 *.code-workspace
 
+
+# Figma exports: large, and some screens contain personal data. Kept local only.
+design/

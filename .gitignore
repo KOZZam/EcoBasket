@@ -61,3 +61,6 @@ instance/
 
 # Figma exports: large, and some screens contain personal data. Kept local only.
 design/
+
+# Privacy policy draft: contains a postal address; kept local until reviewed and published.
+docs/privacy-policy.md

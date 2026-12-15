@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'screens/home_screen.dart';
 import 'services/basket_store.dart';
+import 'theme/app_theme.dart';
 
 Future<void> main() async {
   // Plugins such as SharedPreferences need the Flutter engine started first.
@@ -25,26 +26,7 @@ class EcoBasketApp extends StatelessWidget {
       child: MaterialApp(
         title: 'EcoBasket',
         debugShowCheckedModeBanner: false,
-        // Task 3.1 replaces this with the Figma theme.
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF4CAF50),
-            brightness: Brightness.light,
-          ),
-          useMaterial3: true,
-          appBarTheme: const AppBarTheme(
-            centerTitle: true,
-            elevation: 0,
-            backgroundColor: Color(0xFF4CAF50),
-            foregroundColor: Colors.white,
-          ),
-          cardTheme: CardThemeData(
-            elevation: 2,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        ),
+        theme: buildAppTheme(),
         home: const HomeScreen(),
       ),
     );

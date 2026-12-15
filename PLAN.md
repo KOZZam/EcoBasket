@@ -153,8 +153,9 @@ Fixes the unprotected accounts. It also removes Apple's account deletion require
 - [ ] **5.6 Build with a current Xcode.** Apple requires Xcode 26 or later now. From April 2027 it requires the iOS 27 SDK and iOS 15 as the minimum version; the project is set to iOS 13. Recommended: move to iOS 15 now.
   15 Dec 2026: minimum raised to iOS 15 in the Xcode project, `Podfile` and `AppFrameworkInfo.plist`. Still to do: build with Xcode 26 once it's installed (0.2).
 - [ ] **5.7 Write and publish a privacy policy (You approve).** Cover the camera, data kept on the phone, and barcodes sent to Open Food Facts. Link it in the app and in App Store Connect.
-  15 Dec 2026: draft in `docs/privacy-policy.md`. Needs from you: postal address, review (ideally with the adviser from 5.9), and where to publish it (for example acreative.at). Then I'll link it in Settings.
+  15 Dec 2026: draft in `docs/privacy-policy.md`, revised to follow the structure of the Open Food Facts policy (summary, table of processing, security, rights, complaints, version history). Needs from you: postal address, review (ideally with the adviser from 5.9), and where to publish it (for example acreative.at). Then I'll link it in Settings.
 - [ ] **5.8 Fill in Apple's privacy details** and check whether a privacy manifest is needed for the packages used.
+  Found 15 Dec 2026: `mobile_scanner` 5.2.3 uses Google ML Kit on iOS, which sends usage data to Google. Version 7 uses Apple's Vision framework instead. Upgrading keeps Google out of the privacy policy and Apple's privacy details; the policy draft assumes it.
 - [ ] **5.9 Check EU rules on sustainability labels (You, with a qualified adviser).** Directive (EU) 2024/825 has applied since 27 September 2026 and restricts labels not based on a certification scheme or a public authority. Whether it covers an independent app showing Green-Score needs a legal answer. Explain in the app where the score comes from either way.
 - [ ] **5.10 Prepare the store page:** name, subtitle, description, keywords, category, age rating, support link and screenshots from the final UI.
 

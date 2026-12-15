@@ -137,7 +137,9 @@ Fixes the unprotected accounts. It also removes Apple's account deletion require
   Check: `flutter test` passes, covering score, basket and lookup.
   Done 15 Dec 2026: `flutter test` passes (42 tests, plus 3 live tests skipped unless `--dart-define=LIVE=true`). `compl_tests/` is untouched.
 - [ ] **4.2 Remove unused packages.** `dio`, `uuid` and `flutter_svg` are not imported today. Check again after phase 3.
-- [ ] **4.3 Update the README.** It describes the Flask setup and the wrong port (5000; the code uses 5001).
+  15 Dec 2026: removed `dio` and `uuid`. Kept `flutter_svg` for the Figma SVG artwork; remove it if phase 3 doesn't use it.
+- [x] **4.3 Update the README.** It describes the Flask setup and the wrong port (5000; the code uses 5001).
+  Done 15 Dec 2026: README, `mobile/README.md` and `mobile/SETUP.md` describe the app without Flask.
 - [ ] **4.4 Test on a real iPhone (You).** Scan at least 20 products from an Austrian supermarket. Record how many were found and how many had a score.
   Check: no crashes. If few products have a score, revisit D2 before launch.
 

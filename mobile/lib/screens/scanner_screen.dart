@@ -79,7 +79,16 @@ class _Problem extends _Bubble {
 }
 
 class _ScannerScreenState extends State<ScannerScreen> {
-  final MobileScannerController controller = MobileScannerController();
+  // Food barcodes only: looking for fewer formats makes each try faster,
+  // so the scanner gets more chances at a tilted barcode.
+  final MobileScannerController controller = MobileScannerController(
+    formats: const [
+      BarcodeFormat.ean13,
+      BarcodeFormat.ean8,
+      BarcodeFormat.upcA,
+      BarcodeFormat.upcE,
+    ],
+  );
   final OpenFoodFactsService _openFoodFacts = OpenFoodFactsService();
   bool _isProcessing = false;
   String? _lastScannedCode;

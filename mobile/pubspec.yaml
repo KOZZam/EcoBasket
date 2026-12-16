@@ -17,7 +17,9 @@ dependencies:
   http: ^1.1.0
   
   # Barcode Scanning
-  mobile_scanner: ^5.2.3
+  # Patched copy for better reading on the web: see third_party/mobile_scanner/ECOBASKET_PATCH.md.
+  mobile_scanner:
+    path: third_party/mobile_scanner
   
   # Local Storage
   shared_preferences: ^2.2.2

@@ -128,4 +128,32 @@ void main() {
     final back = Product.fromJson(jsonDecode(jsonEncode(p.toJson())));
     expect(back.toJson(), p.toJson());
   });
+
+  test('reads allergens, origin, NOVA group and nutrition per 100 g', () {
+    final p = Product.fromOpenFoodFacts({
+      'product_name': 'Spread',
+      'allergens_tags': ['en:milk', 'en:nuts'],
+      'origins': 'Italy',
+      'nova_group': 4,
+      'nutriments': {
+        'energy-kcal_100g': 539,
+        'fat_100g': 30.9,
+        'salt_100g': '0.1', // Text values are ignored.
+        'sugars': 56.3, // Per serving, not per 100 g: ignored.
+      },
+    }, barcode: '1')!;
+    expect(p.allergens, ['en:milk', 'en:nuts']);
+    expect(p.origins, 'Italy');
+    expect(p.novaGroup, 4);
+    expect(p.nutrition, {'energy-kcal': 539.0, 'fat': 30.9});
+
+    final back = Product.fromJson(jsonDecode(jsonEncode(p.toJson())));
+    expect(back.toJson(), p.toJson());
+  });
+
+  test('ignores a NOVA group outside 1 to 4', () {
+    final p = Product.fromOpenFoodFacts(
+        {'product_name': 'X', 'nova_group': 7}, barcode: '1')!;
+    expect(p.novaGroup, isNull);
+  });
 }

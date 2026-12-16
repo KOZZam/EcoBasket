@@ -94,11 +94,32 @@ class ProductDetailScreen extends StatelessWidget {
                   if (product.brand != null) _InfoRow('Brand', product.brand!),
                   if (product.quantity != null)
                     _InfoRow('Quantity', product.quantity!),
+                  if (_category(product) case final category?)
+                    _InfoRow('Category', category),
+                  if (product.origins != null)
+                    _InfoRow('Origin', product.origins!),
+                  if (product.ingredients != null)
+                    _InfoRow('Ingredients', product.ingredients!),
+                  if (product.allergens.isNotEmpty)
+                    _InfoRow('Allergens', _readable(product.allergens)),
+                  if (product.novaGroup != null)
+                    _InfoRow('Processing', _nova(product.novaGroup!)),
                   if (product.nutriScore != null)
                     _InfoRow('Nutri-Score', product.nutriScore!.toUpperCase()),
-                  if (product.ingredients != null)
-                    _InfoRow('Contains', product.ingredients!),
+                  if (product.packaging.isNotEmpty)
+                    _InfoRow('Packaging', _readable(product.packaging)),
                   _InfoRow('Barcode', product.barcode),
+                  if (product.nutrition.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    const Text('Nutrition per 100 g or ml:',
+                        style: AppText.section),
+                    const SizedBox(height: 8),
+                    for (final MapEntry(:key, :value)
+                        in Product.nutrientNames.entries)
+                      if (product.nutrition[key] case final amount?)
+                        _InfoRow(value.trim(), _amount(key, amount),
+                            indent: value.startsWith(' ')),
+                  ],
                 ],
               ),
             ),
@@ -238,11 +259,49 @@ class OpenFoodFactsCredit extends StatelessWidget {
   }
 }
 
+/// The most specific English category, such as "Hazelnut spreads".
+String? _category(Product product) {
+  final english = product.categories.where((t) => t.startsWith('en:'));
+  return english.isEmpty ? null : ProductFacts.readableTag(english.last);
+}
+
+/// English tags made readable and joined: "Milk, Nuts, Soybeans".
+String _readable(List<String> tags) {
+  final words = <String>[];
+  for (final tag in tags) {
+    if (!tag.startsWith('en:')) continue;
+    final text = ProductFacts.readableTag(tag);
+    if (text.isNotEmpty && !words.contains(text)) words.add(text);
+  }
+  return words.isEmpty
+      ? tags.map(ProductFacts.readableTag).toSet().join(', ')
+      : words.join(', ');
+}
+
+/// The four NOVA groups, as Open Food Facts names them.
+String _nova(int group) => switch (group) {
+      1 => 'Unprocessed or minimally processed (NOVA 1)',
+      2 => 'Processed culinary ingredient (NOVA 2)',
+      3 => 'Processed food (NOVA 3)',
+      _ => 'Ultra-processed food (NOVA 4)',
+    };
+
+String _amount(String nutrient, double amount) {
+  if (nutrient == 'energy-kcal') return '${amount.round()} kcal';
+  final digits = amount < 1 && amount > 0 ? 2 : 1;
+  final text =
+      amount.toStringAsFixed(digits).replaceFirst(RegExp(r'\.?0+$'), '');
+  return '$text g';
+}
+
 class _InfoRow extends StatelessWidget {
-  const _InfoRow(this.label, this.value);
+  const _InfoRow(this.label, this.value, {this.indent = false});
 
   final String label;
   final String value;
+
+  /// For the "of which" lines of the nutrition table.
+  final bool indent;
 
   @override
   Widget build(BuildContext context) {
@@ -252,9 +311,14 @@ class _InfoRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-              width: 110,
-              child: Text(label,
-                  style: AppText.label.copyWith(fontWeight: FontWeight.w600))),
+              width: 120,
+              child: Padding(
+                padding: EdgeInsets.only(left: indent ? 12 : 0),
+                child: Text(label,
+                    style: AppText.label.copyWith(
+                        fontWeight:
+                            indent ? FontWeight.w400 : FontWeight.w600)),
+              )),
           Expanded(child: Text(value, style: AppText.label)),
         ],
       ),

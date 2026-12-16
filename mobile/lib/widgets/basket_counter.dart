@@ -21,7 +21,7 @@ class BasketCounter extends StatelessWidget {
         child: GestureDetector(
           onTap: () => openBasket(context),
           child: Container(
-            width: 38,
+            width: 44,
             height: 52,
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(

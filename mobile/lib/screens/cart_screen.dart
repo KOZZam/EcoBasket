@@ -48,8 +48,10 @@ class CartScreen extends StatelessWidget {
                           AppColors.orange, BlendMode.srcIn),
                       excludeFromSemantics: true),
                   const SizedBox(width: 8),
-                  Text('Cart (${store.basketCount})', style: AppText.section),
-                  const Spacer(),
+                  Expanded(
+                    child: Text('Cart (${store.basketCount})',
+                        style: AppText.section),
+                  ),
                   IconButton(
                     tooltip: 'Close',
                     icon: const Icon(Icons.close,

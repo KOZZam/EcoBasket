@@ -48,37 +48,39 @@ class ProductTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: SizedBox(
-            height: height,
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: radius,
-                  child: SizedBox(
-                      width: 96, height: height, child: ProductImage(product)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(product.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.strong),
-                      if (subtitle != null)
-                        Text(subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.small),
-                    ],
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: height),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ClipRRect(
+                    borderRadius: radius,
+                    child: SizedBox(width: 96, child: ProductImage(product)),
                   ),
-                ),
-                const SizedBox(width: 8),
-                if (showScore) GreenScoreBadge(product.greenScore, size: 34),
-                trailing ?? const SizedBox(width: 12),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(product.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.strong),
+                        if (subtitle != null)
+                          Text(subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.small),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (showScore) GreenScoreBadge(product.greenScore, size: 34),
+                  trailing ?? const SizedBox(width: 12),
+                ],
+              ),
             ),
           ),
         ),

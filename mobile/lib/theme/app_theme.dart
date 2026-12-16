@@ -15,10 +15,6 @@ abstract final class AppColors {
   /// navy at reduced strength instead.
   static const muted = Color(0xFF5A6278);
 
-  /// Darker grey clouds on Home.
-  static const cloudDark = Color(0xFF929292);
-  static const cloudMid = Color(0xFFC7D4DD);
-
   /// Top of the Home sky.
   static const skyTop = Color(0xFF8CBDDB);
 

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'screens/home_screen.dart';
 import 'services/basket_store.dart';
 import 'theme/app_theme.dart';
+import 'widgets/responsive_frame.dart';
 
 Future<void> main() async {
   // Plugins such as SharedPreferences need the Flutter engine started first.
@@ -27,6 +28,8 @@ class EcoBasketApp extends StatelessWidget {
         title: 'EcoBasket',
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
+        builder: (context, child) =>
+            ResponsiveFrame(child: child ?? const SizedBox()),
         home: const HomeScreen(),
       ),
     );

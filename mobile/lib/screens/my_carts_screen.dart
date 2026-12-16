@@ -29,8 +29,7 @@ class MyCartsScreen extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(24, 8, 20, 8),
               child: Row(
                 children: [
-                  Text('My carts', style: AppText.title),
-                  Spacer(),
+                  Expanded(child: Text('My carts', style: AppText.title)),
                   BasketCounter(),
                 ],
               ),
@@ -103,19 +102,21 @@ class _CartRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(count == 1 ? '1 product' : '$count products',
-                    style: AppText.label),
-                const SizedBox(height: 6),
-                Text(
-                  summary.goodSharePercent == null
-                      ? 'not rated'
-                      : '${summary.goodSharePercent} A or B',
-                  style: AppText.strong,
-                ),
-              ],
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(count == 1 ? '1 product' : '$count products',
+                      textAlign: TextAlign.end, style: AppText.label),
+                  const SizedBox(height: 6),
+                  Text(
+                    summary.goodSharePercent == null
+                        ? 'not rated'
+                        : '${summary.goodSharePercent} A or B',
+                    style: AppText.strong,
+                  ),
+                ],
+              ),
             ),
           ],
         ),

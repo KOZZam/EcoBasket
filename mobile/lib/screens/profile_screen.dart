@@ -50,8 +50,7 @@ class ProfileScreen extends StatelessWidget {
           children: [
             const Row(
               children: [
-                Text('Settings', style: AppText.title),
-                Spacer(),
+                Expanded(child: Text('Settings', style: AppText.title)),
                 BasketCounter(),
               ],
             ),

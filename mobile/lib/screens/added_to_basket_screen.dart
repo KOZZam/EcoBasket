@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 import '../models/product.dart';
 import '../services/basket_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/basket_counter.dart';
+import '../widgets/design_canvas.dart';
 import '../widgets/green_score_badge.dart';
 import 'cart_screen.dart';
 import 'scanner_screen.dart';
@@ -60,48 +60,48 @@ class AddedToBasketScreen extends StatelessWidget {
             const Text('Added to your basket',
                 style: AppText.section, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            AspectRatio(
-              aspectRatio: 306 / 269,
-              child: Stack(
-                alignment: Alignment.center,
+            // The grid basket of Figma 6; the product sits in its dark
+            // middle (x 88–305, y 132–492 of the 393 × 611 drawing).
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 460),
+              child: DesignCanvas(
+                width: 393,
+                height: 611,
                 children: [
-                  Positioned.fill(
-                    child: SvgPicture.asset('assets/images/basket.svg',
-                        excludeFromSemantics: true),
-                  ),
-                  FractionallySizedBox(
-                    widthFactor: 0.62,
-                    child: Container(
-                      margin: const EdgeInsets.only(top: 50),
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                          color: AppColors.navy,
-                          borderRadius: BorderRadius.circular(28)),
+                  const Positioned.fill(child: Art('basket_grid')),
+                  Positioned(
+                    left: 96,
+                    top: 140,
+                    width: 201,
+                    height: 344,
+                    child: MediaQuery.withNoTextScaling(
                       child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(product.name,
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                               style: AppText.section.copyWith(
-                                  color: AppColors.lime, fontSize: 20)),
-                          const SizedBox(height: 10),
-                          GreenScoreBadge(score, size: 44),
-                          const SizedBox(height: 8),
+                                  color: AppColors.lime, fontSize: 26)),
+                          const SizedBox(height: 18),
+                          GreenScoreBadge(score, size: 64),
+                          const SizedBox(height: 14),
                           Text(
                             score.isRated
                                 ? '${ScoreVerdictPill.text(score)}: '
                                     'Green-Score ${score.label}'
                                 : 'This product is not rated',
                             textAlign: TextAlign.center,
-                            style:
-                                AppText.small.copyWith(color: AppColors.lime),
+                            style: AppText.label
+                                .copyWith(color: AppColors.lime, fontSize: 16),
                           ),
-                          if (count > 1)
+                          if (count > 1) ...[
+                            const SizedBox(height: 8),
                             Text('$count in your basket',
-                                style: AppText.small
-                                    .copyWith(color: AppColors.white)),
+                                style: AppText.label.copyWith(
+                                    color: AppColors.white, fontSize: 15)),
+                          ],
                         ],
                       ),
                     ),

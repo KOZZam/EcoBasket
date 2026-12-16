@@ -6,7 +6,7 @@ import '../services/basket_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_nav_bar.dart';
 import '../widgets/basket_counter.dart';
-import '../widgets/clouds.dart';
+import '../widgets/design_canvas.dart';
 import 'history_screen.dart';
 import 'my_carts_screen.dart';
 import 'profile_screen.dart';
@@ -77,42 +77,30 @@ class HomeTab extends StatelessWidget {
       child: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+          padding: const EdgeInsets.only(top: 8, bottom: 120),
           children: [
-            const Align(
-                alignment: Alignment.centerRight, child: BasketCounter()),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: Align(
+                  alignment: Alignment.centerRight, child: BasketCounter()),
+            ),
             const SizedBox(height: 8),
             const Text('Your foodprint',
                 style: AppText.title, textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            Text(
-              empty
-                  ? 'Scan products, add them to your basket and save it after '
-                      'shopping. Here you\'ll see how many of them were good '
-                      'choices.'
-                  : 'Good choices (rated A or B) in the baskets you saved:',
-              style: AppText.label,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: Text(
+                empty
+                    ? 'Scan products, add them to your basket and save it '
+                        'after shopping. Here you\'ll see how many of them '
+                        'were good choices.'
+                    : 'Good choices (rated A or B) in the baskets you saved:',
+                style: AppText.label,
+              ),
             ),
-            const SizedBox(height: 12),
-            _CloudFigure(
-              summary: stats.allTime,
-              caption: 'Since you started',
-              color: AppColors.cloudDark,
-              big: true,
-              alignment: Alignment.centerRight,
-            ),
-            _CloudFigure(
-              summary: stats.thisYear,
-              caption: 'This year',
-              color: AppColors.cloudMid,
-              alignment: Alignment.centerLeft,
-            ),
-            _CloudFigure(
-              summary: stats.thisMonth,
-              caption: 'This month',
-              color: AppColors.white,
-              alignment: Alignment.centerRight,
-            ),
+            const SizedBox(height: 8),
+            _Clouds(stats),
             const SizedBox(height: 8),
             Center(
               child: TextButton(
@@ -131,54 +119,85 @@ class HomeTab extends StatelessWidget {
   }
 }
 
-class _CloudFigure extends StatelessWidget {
-  const _CloudFigure({
-    required this.summary,
-    required this.caption,
-    required this.color,
-    required this.alignment,
-    this.big = false,
-  });
+/// The three Figma clouds, each running off a screen edge as in the design,
+/// laid out in Figma's 393-point coordinates and scaled to the screen.
+class _Clouds extends StatelessWidget {
+  const _Clouds(this.stats);
+
+  final ChoiceStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    return DesignCanvas(
+      width: 393,
+      height: 390,
+      children: [
+        const Positioned(
+            left: 0, top: 0, width: 393, height: 231, child: Art('cloud_dark')),
+        const Positioned(
+            left: 0,
+            top: 118,
+            width: 281,
+            height: 200,
+            child: Art('cloud_mid')),
+        const Positioned(
+            right: 0,
+            top: 260,
+            width: 253,
+            height: 127,
+            child: Art('cloud_white')),
+        Positioned(
+          right: 18,
+          top: 92,
+          child: _Figure(stats.allTime, 'Since you started',
+              big: true, alignEnd: true),
+        ),
+        Positioned(
+          left: 18,
+          top: 212,
+          child: _Figure(stats.thisYear, 'This year'),
+        ),
+        Positioned(
+          right: 26,
+          top: 296,
+          child: _Figure(stats.thisMonth, 'This month', alignEnd: true),
+        ),
+      ],
+    );
+  }
+}
+
+class _Figure extends StatelessWidget {
+  const _Figure(this.summary, this.caption,
+      {this.big = false, this.alignEnd = false});
 
   final BasketSummary summary;
   final String caption;
-  final Color color;
-  final Alignment alignment;
   final bool big;
+  final bool alignEnd;
 
   @override
   Widget build(BuildContext context) {
     final value = summary.goodSharePercent ?? '–';
-    return Align(
-      alignment: alignment,
-      child: FractionallySizedBox(
-        widthFactor: big ? 0.95 : 0.8,
-        child: AspectRatio(
-          aspectRatio: big ? 1.9 : 2.3,
-          child: Semantics(
-            label: '$caption: $value good choices',
-            excludeSemantics: true,
-            child: Cloud(
-              color: color,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 28, 20, 8),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    FittedBox(
-                      child: Text(value,
-                          style: TextStyle(
-                              fontFamily: AppText.body,
-                              fontWeight: FontWeight.w700,
-                              fontSize: big ? 44 : 34,
-                              color: AppColors.navy)),
-                    ),
-                    Text(caption, style: AppText.label),
-                  ],
-                ),
-              ),
-            ),
-          ),
+    // Inside the scaled canvas, text keeps its design size so it stays in
+    // its cloud; the canvas itself grows with the screen.
+    return MediaQuery.withNoTextScaling(
+      child: Semantics(
+        label: '$caption: $value good choices',
+        excludeSemantics: true,
+        child: Column(
+          crossAxisAlignment:
+              alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Text(value,
+                style: TextStyle(
+                    fontFamily: AppText.body,
+                    fontWeight: FontWeight.w700,
+                    fontSize: big ? 40 : 34,
+                    height: 1.1,
+                    color: AppColors.navy)),
+            Text(caption, style: AppText.label.copyWith(fontSize: 15)),
+          ],
         ),
       ),
     );

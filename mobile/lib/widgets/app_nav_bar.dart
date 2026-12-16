@@ -49,11 +49,12 @@ class AppNavBar extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               for (final tab in NavTab.values)
-                _NavButton(
+                Expanded(
+                    child: _NavButton(
                   tab: tab,
                   selected: tab == current,
                   onTap: () => onTap(tab),
-                ),
+                )),
             ],
           ),
         ),
@@ -82,7 +83,8 @@ class _NavButton extends StatelessWidget {
           radius: 30,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            width: 60,
+            constraints: const BoxConstraints(maxWidth: 60),
+            margin: const EdgeInsets.symmetric(horizontal: 2),
             height: 50,
             alignment: Alignment.center,
             decoration: BoxDecoration(
@@ -90,7 +92,7 @@ class _NavButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(25),
             ),
             child: SvgPicture.asset(tab.icon,
-                height: 36, excludeFromSemantics: true),
+                height: 34, excludeFromSemantics: true),
           ),
         ),
       ),

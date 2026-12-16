@@ -158,19 +158,23 @@ class _ScoreRow extends StatelessWidget {
           ),
           GreenScoreBadge(score, size: 48),
           const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                score.isRated ? 'Green-Score ${score.label}' : 'Not rated yet',
-                style: AppText.label.copyWith(fontSize: 18),
-              ),
-              if (score.isRated) ...[
-                const SizedBox(height: 4),
-                ScoreVerdictPill(score),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  score.isRated
+                      ? 'Green-Score ${score.label}'
+                      : 'Not rated yet',
+                  style: AppText.label.copyWith(fontSize: 18),
+                ),
+                if (score.isRated) ...[
+                  const SizedBox(height: 4),
+                  ScoreVerdictPill(score),
+                ],
               ],
-            ],
+            ),
           ),
         ],
       ),

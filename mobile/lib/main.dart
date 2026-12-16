@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
 import 'screens/home_screen.dart';
@@ -9,6 +11,12 @@ import 'widgets/responsive_frame.dart';
 Future<void> main() async {
   // Plugins such as SharedPreferences need the Flutter engine started first.
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) {
+    // The barcode reader comes from our own site (web/vendor), not from
+    // unpkg.com, so no third party sees who opens the scanner.
+    MobileScannerPlatform.instance
+        .setBarcodeLibraryScriptUrl('vendor/zxing/zxing-0.19.1.min.js');
+  }
   final store = await BasketStore.load();
   runApp(EcoBasketApp(store: store));
 }

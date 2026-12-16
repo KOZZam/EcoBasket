@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/links.dart';
 import '../theme/app_theme.dart';
 import 'design_canvas.dart';
 
@@ -29,7 +30,7 @@ class ResponsiveFrame extends StatelessWidget {
         width: appWidth,
         child: MediaQuery(
           data: media.copyWith(
-            size: Size(appWidth, media.size.height - 48),
+            size: Size(appWidth, media.size.height - 24 - _Footer.height),
             padding: EdgeInsets.zero,
             viewPadding: EdgeInsets.zero,
           ),
@@ -38,30 +39,37 @@ class ResponsiveFrame extends StatelessWidget {
       ),
     );
 
-    return ColoredBox(
+    return Material(
       color: AppColors.navy,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        padding: const EdgeInsets.only(top: 24),
+        child: Column(
           children: [
-            if (width >= sidePanelFrom) ...[
-              const SizedBox(width: 360, child: _Introduction()),
-              const SizedBox(width: 72),
-            ],
-            DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: const [
-                  BoxShadow(
-                      color: AppColors.camera,
-                      blurRadius: 40,
-                      offset: Offset(0, 12)),
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (width >= sidePanelFrom) ...[
+                    const SizedBox(width: 360, child: _Introduction()),
+                    const SizedBox(width: 72),
+                  ],
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      boxShadow: const [
+                        BoxShadow(
+                            color: AppColors.camera,
+                            blurRadius: 40,
+                            offset: Offset(0, 12)),
+                      ],
+                    ),
+                    child: framed,
+                  ),
                 ],
               ),
-              child: framed,
             ),
+            const _Footer(),
           ],
         ),
       ),
@@ -103,6 +111,74 @@ class _Introduction extends StatelessWidget {
           style: text.copyWith(color: AppColors.lime),
         ),
       ],
+    );
+  }
+}
+
+/// Bottom of the desktop page: the legal pages and who made EcoBasket.
+class _Footer extends StatelessWidget {
+  const _Footer();
+
+  static const height = 56.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _FooterLink('Privacy policy',
+              () => openLink(context, Links.privacyPolicy(), sameTab: true)),
+          const _Dot(),
+          _FooterLink('Impressum',
+              () => openLink(context, Links.impressum(), sameTab: true)),
+          const _Dot(),
+          _FooterLink('made by A.', () => openLink(context, Links.creator)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot();
+
+  @override
+  Widget build(BuildContext context) => const ExcludeSemantics(
+        child:
+            Text('·', style: TextStyle(color: AppColors.white, fontSize: 14)),
+      );
+}
+
+class _FooterLink extends StatelessWidget {
+  const _FooterLink(this.text, this.onTap);
+
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      link: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontFamily: AppText.body,
+              fontSize: 14,
+              color: AppColors.white,
+              decoration: TextDecoration.underline,
+              decorationColor: AppColors.lime,
+              decorationThickness: 2,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -91,6 +91,8 @@ void main() {
     await tester.pumpWidget(EcoBasketApp(store: store));
     await tester.pumpAndSettle();
     expect(find.textContaining('Works best on your phone'), findsOneWidget);
+    expect(find.text('made by A.'), findsOneWidget);
+    expect(find.text('Impressum'), findsOneWidget);
     final home = tester.getRect(find.text('Your foodprint'));
     expect(home.center.dx, greaterThan(desktop.width / 2));
   });

@@ -1,0 +1,81 @@
+/* Shared style of the legal pages (privacy.html, impressum.html), in the
+   EcoBasket colours and fonts of lib/theme/app_theme.dart. */
+@font-face { font-family: Chewy; src: url("assets/assets/fonts/Chewy-Regular.ttf"); font-display: swap; }
+@font-face { font-family: Poppins; src: url("assets/assets/fonts/Poppins-Regular.ttf"); font-display: swap; }
+@font-face { font-family: Poppins; font-weight: 600; src: url("assets/assets/fonts/Poppins-SemiBold.ttf"); font-display: swap; }
+
+:root {
+  --navy: #0C1739; --lime: #C9D522; --orange: #FF5117;
+  --sky: #BEE6FF; --card: #F7F7F7; --muted: #5A6278;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--sky);
+  color: var(--navy);
+  font: 16px/1.6 Poppins, system-ui, sans-serif;
+}
+
+/* Night sky with stars and the curved horizon of Figma 3, with the logo on
+   it. Drawn in CSS so it fits any screen width. */
+header {
+  position: relative; overflow: hidden;
+  background: var(--navy) url("icons/stars.svg") top left / 393px auto repeat-x;
+  padding: 28px 20px 110px;
+  text-align: center;
+}
+header::after {
+  content: ""; position: absolute; z-index: 0;
+  left: 50%; transform: translateX(-50%); bottom: -40px;
+  width: max(140%, 900px); height: 220px; border-radius: 50% 50% 0 0;
+  background: linear-gradient(rgba(190, 230, 255, 0), var(--sky) 55%);
+}
+header img { position: relative; z-index: 1; }
+header img { width: 210px; max-width: 60vw; height: auto; }
+
+nav.top { position: relative; max-width: 760px; margin: -70px auto 0; padding: 0 20px; }
+
+a { color: var(--navy); font-weight: 600; text-decoration: underline;
+    text-decoration-color: var(--lime); text-decoration-thickness: 2px;
+    text-underline-offset: 3px; }
+a:hover, a:focus-visible { text-decoration-color: var(--orange); }
+
+a.back {
+  display: inline-block; padding: 10px 18px; border-radius: 12px;
+  background: var(--navy); color: #fff; text-decoration: none;
+}
+a.back:hover, a.back:focus-visible { background: #1d2a55; }
+
+main {
+  width: calc(100% - 24px); max-width: 760px; margin: 20px auto 40px; padding: 28px 22px 36px;
+  background: #fff; border-radius: 24px;
+  box-shadow: 0 8px 24px rgba(12, 23, 57, 0.13);
+}
+
+h1, h2 { font-family: Chewy, Poppins, sans-serif; font-weight: normal; line-height: 1.2; }
+h1 { font-size: 38px; margin: 0 0 6px; }
+h2 { font-size: 26px; margin: 34px 0 8px; }
+h3 { font-size: 17px; margin: 22px 0 4px; }
+
+.meta { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+
+.summary { background: var(--lime); border-radius: 16px; padding: 14px 18px; }
+.summary p { margin: 0; }
+.summary a { text-decoration-color: var(--navy); }
+
+.table { overflow-x: auto; margin: 12px 0; }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 10px; border-bottom: 1px solid #dde3ea; }
+th { background: var(--card); }
+
+address { font-style: normal; }
+
+hr { border: 0; border-top: 2px dashed var(--sky); margin: 36px 0; }
+
+footer {
+  max-width: 760px; margin: 0 auto; padding: 0 20px 40px;
+  text-align: center; font-size: 14px;
+}
+footer a { margin: 0 8px; }

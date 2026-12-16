@@ -68,6 +68,9 @@ void main() {
     await tester.pumpWidget(EcoBasketApp(store: store));
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    expect(find.text('Made by A.'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Impressum'), 200);
+    expect(find.text('Privacy policy'), findsOneWidget);
     await tester.ensureVisible(find.text('Clear my data'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clear my data'));

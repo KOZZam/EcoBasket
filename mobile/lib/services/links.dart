@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -17,6 +18,19 @@ class Links {
   static String addProduct(String barcode) =>
       '$openFoodFacts/cgi/product.pl?type=add&code=${Uri.encodeComponent(barcode)}';
 
+  /// The website of A. Creative, who made EcoBasket.
+  static const creator = 'https://www.acreative.at';
+
+  /// Where the web app is published (task W.2).
+  static const site = 'https://kozzam.github.io/EcoBasket/';
+
+  /// The legal pages in web/, next to the app on the same site.
+  static String privacyPolicy() => _sitePage('privacy.html');
+  static String impressum() => _sitePage('impressum.html');
+
+  static String _sitePage(String page) =>
+      (kIsWeb ? Uri.base : Uri.parse(site)).resolve(page).toString();
+
   static String supportMail() =>
       Uri(scheme: 'mailto', path: supportEmail, query: 'subject=EcoBasket')
           .toString();
@@ -24,18 +38,23 @@ class Links {
 
 /// Opens [url] outside the app. If that fails, says so and shows the address
 /// so the person can copy it.
-Future<void> openLink(BuildContext context, String url) async {
-  final messenger = ScaffoldMessenger.of(context);
+///
+/// With [sameTab], a page of our own site opens in place of the app on the
+/// web, so the person comes back with its "Back to EcoBasket" link.
+Future<void> openLink(BuildContext context, String url,
+    {bool sameTab = false}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
   var opened = false;
   try {
-    opened =
-        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    opened = sameTab && kIsWeb
+        ? await launchUrl(Uri.parse(url), webOnlyWindowName: '_self')
+        : await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   } catch (_) {
     opened = false;
   }
   if (!opened) {
     final shown = url.startsWith('mailto:') ? Links.supportEmail : url;
-    messenger.showSnackBar(
+    messenger?.showSnackBar(
       SnackBar(content: Text('Couldn\'t open the link: $shown')),
     );
   }

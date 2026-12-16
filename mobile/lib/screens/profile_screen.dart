@@ -65,6 +65,10 @@ class ProfileScreen extends StatelessWidget {
               text: Links.supportEmail,
               onTap: () => openLink(context, Links.supportMail()),
             ),
+            _Link(
+              text: 'Made by A.',
+              onTap: () => openLink(context, Links.creator),
+            ),
             const SizedBox(height: 28),
             const Text('About the score', style: AppText.section),
             const SizedBox(height: 10),
@@ -101,6 +105,18 @@ class ProfileScreen extends StatelessWidget {
                 onPressed: () => _clearData(context),
                 child: const Text('Clear my data'),
               ),
+            ),
+            const SizedBox(height: 28),
+            const Text('Legal', style: AppText.section),
+            const SizedBox(height: 4),
+            _Link(
+              text: 'Privacy policy',
+              onTap: () =>
+                  openLink(context, Links.privacyPolicy(), sameTab: true),
+            ),
+            _Link(
+              text: 'Impressum',
+              onTap: () => openLink(context, Links.impressum(), sameTab: true),
             ),
           ],
         ),

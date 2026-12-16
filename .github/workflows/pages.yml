@@ -17,9 +17,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # "/EcoBasket/" while the site lives at kozzam.github.io/EcoBasket/.
-  # Change to "/" once ecobasket.acreative.at points here.
-  BASE_HREF: /EcoBasket/
+  # The site lives at the root of ecobasket.acreative.at (a CNAME at
+  # GoDaddy points it to kozzam.github.io).
+  BASE_HREF: /
 
 jobs:
   build:

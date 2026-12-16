@@ -22,7 +22,7 @@ class Links {
   static const creator = 'https://www.acreative.at';
 
   /// Where the web app is published (task W.2).
-  static const site = 'https://kozzam.github.io/EcoBasket/';
+  static const site = 'https://ecobasket.acreative.at/';
 
   /// The legal pages in web/, next to the app on the same site.
   static String privacyPolicy() => _sitePage('privacy.html');

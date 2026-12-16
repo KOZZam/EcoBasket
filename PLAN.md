@@ -39,7 +39,9 @@ Thought experiment: launch as a web app at a subdomain of acreative.at instead o
 - [ ] **W.2 Host the test** at ecobasket.acreative.at (You approve the host; you add the DNS record at GoDaddy, where acreative.at's DNS is).
 - [ ] **W.3 Test on a real iPhone in Safari (You):** camera permission, scanning speed, Add to Home Screen, data kept after a few days.
 - [ ] **W.4 Before a real launch:** bundle Poppins and Chewy (the build fetches Roboto from fonts.gstatic.com), self-host the scanner's ZXing script (now from unpkg.com), add an Impressum, update the privacy policy for a website, and ask people to add it to the Home Screen (Safari deletes site data after 7 days without a visit otherwise).
-- [ ] **W.5 Decide: web first, App Store, or both (You).**
+  - 16 December 2026: Poppins and Chewy are bundled (3.1), and the ZXing script is served from `web/vendor/zxing` (version 0.19.1, MIT, checked against npm's published hash). Still open: Impressum, privacy policy for a website, Home Screen hint. The build can still fetch a fallback font from fonts.gstatic.com for characters our fonts lack.
+- [x] **W.5 Decide: web first, App Store, or both (You).**
+  - 16 December 2026: web only for now. The App Store tasks below (0.2, 0.6, 0.7, 5.1–5.4, 5.6, 5.8, 6.x) are on hold and not needed for the web version.
 
 ## Phase 0: Prepare
 
@@ -149,6 +151,7 @@ Fixes the unprotected accounts. It also removes Apple's account deletion require
   15 Dec 2026: Settings restyled (Support, About the score, Your data, Clear my data); web loading screen shows the logo. Still open: the privacy policy link (after 5.7 is published) and the iPhone launch screen (needs Xcode).
   15 Dec 2026, ahead of the redesign: no "coming soon" left. Settings has a working contact (admin@acreative.at). Scan History is built as a plain list (Home > Scan history); drop it if you'd rather not have it. Search was removed from Home until 3.8 builds it.
 - [ ] **3.10 Compare with Figma.** Put a simulator screenshot next to each Figma screen and fix the differences. Also check the smallest supported iPhone, large text and VoiceOver labels.
+  - 16 December 2026: `test/accessibility_test.dart` passes. It opens every main screen on a 320-point phone, with text at 200 % and in a desktop window, and checks Flutter's guidelines for labelled buttons, 44-point tap targets and text contrast. Fixed: headers and the nav bar that overflowed, the basket counter tap target, and product rows that now grow with large text. The desktop version shows the app as a centred column with an introduction beside it. Still open: your approval of the screens.
   Check: Anastasiia approves each screen.
 
 ## Phase 4: Quality
@@ -156,7 +159,8 @@ Fixes the unprotected accounts. It also removes Apple's account deletion require
 - [x] **4.1 Fix the test suite.** `widget_test.dart` uses `MyApp`, but the app class is `EcoBasketApp`, so it can't compile. The scripts in `compl_tests/` only print results and are ignored by git.
   Check: `flutter test` passes, covering score, basket and lookup.
   Done 15 Dec 2026: `flutter test` passes (42 tests, plus 3 live tests skipped unless `--dart-define=LIVE=true`). `compl_tests/` is untouched.
-- [ ] **4.2 Remove unused packages.** `dio`, `uuid` and `flutter_svg` are not imported today. Check again after phase 3.
+- [x] **4.2 Remove unused packages.** `dio`, `uuid` and `flutter_svg` are not imported today. Check again after phase 3.
+  - 16 December 2026: `dio` and `uuid` were removed earlier; `flutter_svg` is now used for the Figma artwork.
   15 Dec 2026: removed `dio` and `uuid`. Kept `flutter_svg` for the Figma SVG artwork; remove it if phase 3 doesn't use it.
 - [x] **4.3 Update the README.** It describes the Flask setup and the wrong port (5000; the code uses 5001).
   Done 15 Dec 2026: README, `mobile/README.md` and `mobile/SETUP.md` describe the app without Flask.
@@ -188,6 +192,8 @@ Fixes the unprotected accounts. It also removes Apple's account deletion require
 - [ ] **6.5 Release,** then watch crashes and reviews in the first week.
 
 ## Only if Flask stays (D4 = keep)
+
+Not needed: D4 dropped the Flask server, so these tasks will not be done. The old code (`app/`, `run.py` and the files that go with it) is still in the repo until you agree to delete it.
 
 - [ ] **F.1 Fix the scan routes.** `app/routes.py` (two places) imports `app.product_service`, which the last commit deleted. Use `ProductService.import_from_open_food_facts` instead.
 - [ ] **F.2 Update the local database.** It lacks `image_url`, `nutriscore`, `ecoscore` and `ecoscore_score`, so every product query fails. Back up `data/ecobasket.db` first. Review the migration before running it: it was auto-generated and drops constraints that have no name, which may fail.

@@ -65,52 +65,65 @@ class HomeTab extends StatelessWidget {
     final stats = context.watch<BasketStore>().choiceStats();
     final empty = stats.allTime.rated == 0;
 
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [AppColors.skyTop, AppColors.sky, AppColors.sky],
-          stops: [0, 0.18, 1],
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.only(top: 8, bottom: 120),
+    final media = MediaQuery.of(context);
+    final width = media.size.width;
+    final top = media.padding.top;
+    // The night sky of Figma 3 is 393 × 240 points; the title sits where it
+    // turns light blue, about 150 points down, scaled to the screen width.
+    final titleGap = (width * 150 / 393 - top - 68).clamp(8.0, 200.0);
+
+    return ColoredBox(
+      color: AppColors.sky,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 120),
+        child: Stack(
           children: [
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: Align(
-                  alignment: Alignment.centerRight, child: BasketCounter()),
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Art('night_sky', fit: BoxFit.fitWidth),
             ),
-            const SizedBox(height: 8),
-            const Text('Your foodprint',
-                style: AppText.title, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: Text(
-                empty
-                    ? 'Scan products, add them to your basket and save it '
-                        'after shopping. Here you\'ll see how many of them '
-                        'were good choices.'
-                    : 'Good choices (rated A or B) in the baskets you saved:',
-                style: AppText.label,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _Clouds(stats),
-            const SizedBox(height: 8),
-            Center(
-              child: TextButton(
-                onPressed: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const HistoryScreen())),
-                child: Text('Scan history',
-                    style: AppText.label.copyWith(
-                        color: AppColors.muted,
-                        decoration: TextDecoration.underline)),
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(height: top + 8),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20),
+                  child: Align(
+                      alignment: Alignment.centerRight, child: BasketCounter()),
+                ),
+                SizedBox(height: titleGap),
+                const Text('Your foodprint',
+                    style: AppText.title, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Text(
+                    empty
+                        ? 'Scan products, add them to your basket and save it '
+                            'after shopping. Here you\'ll see how many of them '
+                            'were good choices.'
+                        : 'Good choices (rated A or B) in the baskets you saved:',
+                    style: AppText.label,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _Clouds(stats),
+                const SizedBox(height: 8),
+                Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const HistoryScreen())),
+                    child: Text('Scan history',
+                        style: AppText.label.copyWith(
+                            color: AppColors.muted,
+                            decoration: TextDecoration.underline)),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

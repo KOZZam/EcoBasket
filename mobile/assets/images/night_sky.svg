@@ -1,0 +1,17 @@
+<svg width="393" height="240" viewBox="0 0 393 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="393" height="240" fill="#0C1739"/>
+<circle cx="303.5" cy="89.5" r="0.5" fill="white"/>
+<circle cx="315.5" cy="31.5" r="0.5" fill="white"/>
+<circle cx="200.5" cy="85.5" r="0.5" fill="white"/>
+<circle cx="76.5" cy="16.5" r="2.5" fill="white"/>
+<circle cx="250.5" cy="33.5" r="2.5" fill="white"/>
+<circle cx="25.5" cy="26.5" r="0.5" fill="white"/>
+<circle cx="73.5" cy="49.5" r="0.5" fill="white"/>
+<circle cx="182.5" cy="16.5" r="0.5" fill="white"/>
+<circle cx="362.5" cy="17.5" r="0.5" fill="white"/>
+<circle cx="363.5" cy="64.5" r="1.5" fill="white"/>
+<circle cx="128.5" cy="57.5" r="1.5" fill="white"/>
+<circle cx="11.5" cy="96.5" r="1.5" fill="white"/>
+<circle cx="197" cy="497" r="434" fill="url(#sky)"/>
+<defs><linearGradient id="sky" x1="197" y1="63" x2="197" y2="931" gradientUnits="userSpaceOnUse"><stop stop-color="#BEE6FF" stop-opacity="0"/><stop offset="0.110577" stop-color="#BEE6FF"/></linearGradient></defs>
+</svg>

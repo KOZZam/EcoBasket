@@ -15,9 +15,6 @@ abstract final class AppColors {
   /// navy at reduced strength instead.
   static const muted = Color(0xFF5A6278);
 
-  /// Top of the Home sky.
-  static const skyTop = Color(0xFF8CBDDB);
-
   /// Soft orange: the search box border and the scanner hint bubble.
   static const orangeSoft = Color(0xFFFFA587);
   static const orangeMist = Color(0xE6FFE9E3);

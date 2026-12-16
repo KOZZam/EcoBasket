@@ -1,0 +1,56 @@
+# Builds the web app and publishes it on GitHub Pages (task W.2).
+name: Publish web app
+
+on:
+  push:
+    branches: [project-cleanup, main]
+    paths: ["mobile/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  # "/EcoBasket/" while the site lives at kozzam.github.io/EcoBasket/.
+  # Change to "/" once ecobasket.acreative.at points here.
+  BASE_HREF: /EcoBasket/
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.4
+          channel: stable
+          cache: true
+      - name: Test
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter test
+      - name: Build
+        working-directory: mobile
+        run: >
+          flutter build web --release --no-web-resources-cdn
+          --pwa-strategy=none --base-href "$BASE_HREF"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: mobile/build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

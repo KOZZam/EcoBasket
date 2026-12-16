@@ -33,7 +33,7 @@ class CelebrationScreen extends StatelessWidget {
                 Expanded(
                   child: Center(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 48),
+                      padding: const EdgeInsets.fromLTRB(48, 64, 48, 0),
                       child: Column(
                         children: [
                           Text(heading(summary.goodShare),
@@ -42,7 +42,7 @@ class CelebrationScreen extends StatelessWidget {
                           if (share == null)
                             const Text(
                               'Your basket is saved. None of its products has a '
-                              'Green-Score yet, so there is no share to show.',
+                              'Green-Score yet, so there is nothing to show.',
                               style: AppText.label,
                               textAlign: TextAlign.center,
                             )
@@ -127,9 +127,9 @@ class _Decorations extends StatelessWidget {
   // (asset, centre x, centre y, width, height): positions as fractions of
   // the screen, sizes in points.
   static const _items = [
-    ('deco_sparkle_gold', 0.265, 0.10, 12.0, 14.0),
-    ('deco_heart_1', 0.18, 0.155, 27.0, 28.0),
-    ('deco_globe_2', 0.81, 0.11, 50.0, 50.0),
+    ('deco_sparkle_gold', 0.265, 0.13, 12.0, 14.0),
+    ('deco_heart_1', 0.18, 0.19, 27.0, 28.0),
+    ('deco_globe_2', 0.81, 0.145, 50.0, 50.0),
     ('deco_star_orange', 0.2, 0.43, 45.0, 38.0),
     ('deco_sparkle_lime', 0.875, 0.398, 16.0, 17.0),
     ('deco_star_gold', 0.735, 0.494, 33.0, 36.0),

@@ -1,5 +1,7 @@
 # Database files
 data/
+# ...but not the app's bundled data (country borders).
+!mobile/assets/data/
 *.db
 *.sqlite
 *.sqlite3

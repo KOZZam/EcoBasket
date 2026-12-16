@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/country.dart';
 import '../services/basket_store.dart';
+import '../services/find_country.dart';
 import '../services/links.dart';
 import '../theme/app_theme.dart';
 import '../widgets/basket_counter.dart';
@@ -97,6 +98,10 @@ class ProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const _CountryPicker(),
+            _Link(
+              text: 'Use my location',
+              onTap: () => useMyLocation(context),
+            ),
             const SizedBox(height: 28),
             const Text('Your data', style: AppText.section),
             const SizedBox(height: 10),

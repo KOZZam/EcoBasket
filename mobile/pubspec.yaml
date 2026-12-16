@@ -18,6 +18,8 @@ dependencies:
   
   # Barcode Scanning
   # Patched copy for better reading on the web: see third_party/mobile_scanner/ECOBASKET_PATCH.md.
+  # Browser APIs for location and time zone (lib/services/device_location_web.dart).
+  web: ^1.1.0
   mobile_scanner:
     path: third_party/mobile_scanner
   
@@ -42,6 +44,7 @@ flutter:
   
   assets:
     - assets/images/
+    - assets/data/
     - assets/icons/
 
   # Bundled so the app works offline and never fetches fonts from Google.

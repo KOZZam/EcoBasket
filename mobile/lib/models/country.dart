@@ -53,6 +53,60 @@ class Country {
     return null;
   }
 
+  /// Time zones that belong to one country in [all].
+  static const _timeZones = {
+    'Europe/Vienna': 'AT',
+    'Europe/Berlin': 'DE',
+    'Europe/Busingen': 'DE',
+    'Europe/Zurich': 'CH',
+    'Europe/Rome': 'IT',
+    'Europe/Prague': 'CZ',
+    'Europe/Bratislava': 'SK',
+    'Europe/Budapest': 'HU',
+    'Europe/Ljubljana': 'SI',
+    'Europe/Brussels': 'BE',
+    'Europe/Zagreb': 'HR',
+    'Europe/Copenhagen': 'DK',
+    'Europe/Helsinki': 'FI',
+    'Europe/Paris': 'FR',
+    'Europe/Dublin': 'IE',
+    'Europe/Luxembourg': 'LU',
+    'Europe/Amsterdam': 'NL',
+    'Europe/Oslo': 'NO',
+    'Europe/Warsaw': 'PL',
+    'Europe/Lisbon': 'PT',
+    'Atlantic/Madeira': 'PT',
+    'Atlantic/Azores': 'PT',
+    'Europe/Bucharest': 'RO',
+    'Europe/Madrid': 'ES',
+    'Atlantic/Canary': 'ES',
+    'Africa/Ceuta': 'ES',
+    'Europe/Stockholm': 'SE',
+    'Europe/Kyiv': 'UA',
+    'Europe/Kiev': 'UA',
+    'Europe/London': 'GB',
+    'America/New_York': 'US',
+    'America/Chicago': 'US',
+    'America/Denver': 'US',
+    'America/Phoenix': 'US',
+    'America/Los_Angeles': 'US',
+    'America/Anchorage': 'US',
+    'America/Detroit': 'US',
+    'Pacific/Honolulu': 'US',
+    'America/Toronto': 'CA',
+    'America/Vancouver': 'CA',
+    'America/Edmonton': 'CA',
+    'America/Winnipeg': 'CA',
+    'America/Halifax': 'CA',
+    'America/St_Johns': 'CA',
+    'America/Regina': 'CA',
+  };
+
+  /// The country of a time zone such as "Europe/Vienna", or null when it
+  /// isn't one country in [all] (or the time zone is unknown).
+  static Country? fromTimeZone(String? timeZone) =>
+      byCode(_timeZones[timeZone]);
+
   /// The country of the device's language setting, such as Austria for
   /// "de-AT". Austria when the setting names no country we know.
   static Country fromLocale(Locale? locale) =>

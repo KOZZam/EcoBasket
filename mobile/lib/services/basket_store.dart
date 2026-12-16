@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/basket.dart';
 import '../models/country.dart';
 import '../models/product.dart';
+import 'device_location.dart';
 
 /// Keeps the basket, saved carts and scan history on the phone (plan 2.1).
 /// Nothing is sent anywhere; there are no accounts (decision D1).
@@ -101,11 +102,21 @@ class BasketStore extends ChangeNotifier {
     await _write(_cartsKey, _savedCarts);
   }
 
-  /// Where to look for better choices. Until the person picks one in
-  /// Settings, the country of the device's language setting.
+  /// Where to look for better choices: the country the person picked or
+  /// found with their location. Until then, a guess from the device's time
+  /// zone (Europe/Vienna is Austria), else from its language setting, else
+  /// Austria.
   Country get country =>
       Country.byCode(_prefs.getString(_countryKey)) ??
+      Country.fromTimeZone(timeZone()) ??
       Country.fromLocale(PlatformDispatcher.instance.locale);
+
+  /// True once the person picked a country or used their location.
+  bool get countryChosen => _prefs.getString(_countryKey) != null;
+
+  /// Where [country] reads the time zone; replaceable in tests.
+  @visibleForTesting
+  String? Function() timeZone = deviceTimeZone;
 
   Future<void> setCountry(Country country) async {
     await _prefs.setString(_countryKey, country.code);

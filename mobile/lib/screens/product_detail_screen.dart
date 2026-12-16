@@ -6,6 +6,7 @@ import '../models/green_score.dart';
 import '../models/product.dart';
 import '../models/product_facts.dart';
 import '../services/basket_store.dart';
+import '../services/find_country.dart';
 import '../services/links.dart';
 import '../services/open_food_facts_service.dart';
 import '../theme/app_theme.dart';
@@ -328,6 +329,27 @@ class _BetterChoicesState extends State<_BetterChoices> {
                     : 'Similar products rated A+, A or B.',
                 style: AppText.small.copyWith(color: AppColors.muted),
               ),
+              // The country is only a guess from the time zone until the
+              // person confirms it.
+              if (!context.watch<BasketStore>().countryChosen)
+                Semantics(
+                  link: true,
+                  child: InkWell(
+                    onTap: () => useMyLocation(context),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Text(
+                        'Not in ${_country!.name}? Use my location',
+                        style: AppText.small.copyWith(
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.underline,
+                          decorationColor: AppColors.lime,
+                          decorationThickness: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               const SizedBox(height: 12),
               for (final hit in hits)
                 ProductTile(

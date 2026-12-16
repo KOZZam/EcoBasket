@@ -4,16 +4,19 @@ import '../services/links.dart';
 import '../theme/app_theme.dart';
 import 'design_canvas.dart';
 
-/// On a wide screen (a computer), shows the app as a phone-sized column in
-/// the middle, with the logo and a short introduction beside it. On a phone
-/// the app fills the screen as usual.
+/// On a wide screen (a computer), shows the app inside a phone outline in the
+/// middle, with the logo and a short introduction beside it. On a phone the
+/// app fills the screen as usual.
 class ResponsiveFrame extends StatelessWidget {
   const ResponsiveFrame({super.key, required this.child});
 
   final Widget child;
 
-  /// Widest the app column gets.
-  static const appWidth = 430.0;
+  /// The phone screen of the Figma frames, in points.
+  static const phone = Size(393, 852);
+
+  /// Width of the dark phone edge around the screen.
+  static const bezel = 10.0;
 
   /// From this width on, the introduction panel appears.
   static const sidePanelFrom = 960.0;
@@ -22,15 +25,22 @@ class ResponsiveFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final width = media.size.width;
-    if (width <= appWidth + 80) return child;
+    if (width <= phone.width + 2 * bezel + 80) return child;
+
+    // As tall as the Figma phone, or shorter in a low window.
+    final screen = Size(
+      phone.width,
+      (media.size.height - 24 - _Footer.height - 2 * bezel)
+          .clamp(480.0, phone.height),
+    );
 
     final framed = ClipRRect(
-      borderRadius: BorderRadius.circular(28),
-      child: SizedBox(
-        width: appWidth,
+      borderRadius: BorderRadius.circular(36),
+      child: SizedBox.fromSize(
+        size: screen,
         child: MediaQuery(
           data: media.copyWith(
-            size: Size(appWidth, media.size.height - 24 - _Footer.height),
+            size: screen,
             padding: EdgeInsets.zero,
             viewPadding: EdgeInsets.zero,
           ),
@@ -48,7 +58,7 @@ class ResponsiveFrame extends StatelessWidget {
             Expanded(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   if (width >= sidePanelFrom) ...[
                     const SizedBox(width: 360, child: _Introduction()),
@@ -56,7 +66,10 @@ class ResponsiveFrame extends StatelessWidget {
                   ],
                   DecoratedBox(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(28),
+                      color: AppColors.camera,
+                      border:
+                          Border.all(color: AppColors.phoneEdge, width: 1.5),
+                      borderRadius: BorderRadius.circular(36 + bezel),
                       boxShadow: const [
                         BoxShadow(
                             color: AppColors.camera,
@@ -64,7 +77,10 @@ class ResponsiveFrame extends StatelessWidget {
                             offset: Offset(0, 12)),
                       ],
                     ),
-                    child: framed,
+                    child: Padding(
+                      padding: const EdgeInsets.all(bezel - 1.5),
+                      child: framed,
+                    ),
                   ),
                 ],
               ),

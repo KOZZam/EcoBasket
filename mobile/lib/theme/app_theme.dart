@@ -15,6 +15,9 @@ abstract final class AppColors {
   /// navy at reduced strength instead.
   static const muted = Color(0xFF5A6278);
 
+  /// Edge of the phone outline around the app on desktop.
+  static const phoneEdge = Color(0xFF2A3557);
+
   /// Soft orange: the search box border and the scanner hint bubble.
   static const orangeSoft = Color(0xFFFFA587);
   static const orangeMist = Color(0xE6FFE9E3);

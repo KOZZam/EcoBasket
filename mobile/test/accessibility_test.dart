@@ -44,7 +44,8 @@ void main() {
 
   /// Opens each main place: Home, My carts, Search, Settings, the basket
   /// and the product page.
-  Future<void> visitAll(WidgetTester tester, Future<void> Function() check) async {
+  Future<void> visitAll(
+      WidgetTester tester, Future<void> Function() check) async {
     await tester.pumpWidget(EcoBasketApp(store: store));
     await tester.pumpAndSettle();
     await check();
@@ -75,7 +76,9 @@ void main() {
 
   testWidgets('buttons are labelled and big enough, text has contrast',
       (tester) async {
-    useScreen(tester, phone);
+    // A tall screen, so no text sits hidden behind the navigation bar,
+    // where the contrast check would measure the bar instead.
+    useScreen(tester, const Size(393, 2400));
     final handle = tester.ensureSemantics();
     await visitAll(tester, () async {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));

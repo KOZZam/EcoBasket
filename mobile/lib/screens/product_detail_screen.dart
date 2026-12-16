@@ -1,25 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/country.dart';
 import '../models/green_score.dart';
 import '../models/product.dart';
 import '../models/product_facts.dart';
 import '../services/basket_store.dart';
 import '../services/links.dart';
+import '../services/open_food_facts_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/basket_counter.dart';
 import '../widgets/green_score_badge.dart';
 import '../widgets/product_image.dart';
+import '../widgets/product_tile.dart';
 import 'added_to_basket_screen.dart';
+import 'scanner_screen.dart';
 
 /// Product overview (Figma 5). The score badge and its "?" replace the
 /// g CO₂e value; Benefits and Concerns come from Open Food Facts facts. The
 /// footprint table and "near you" alternatives are left out: there is no
 /// honest data for them (plan 3.4).
 class ProductDetailScreen extends StatelessWidget {
-  const ProductDetailScreen({super.key, required this.product});
+  const ProductDetailScreen({super.key, required this.product, this.service});
 
   final Product product;
+
+  /// For tests; the app shares one service so suggestions are cached.
+  final OpenFoodFactsService? service;
 
   Future<void> _addToBasket(BuildContext context) async {
     await context.read<BasketStore>().add(product);
@@ -83,6 +90,7 @@ class ProductDetailScreen extends StatelessWidget {
                 child: const Text('Add to basket'),
               ),
             ),
+            _BetterChoices(product, service ?? sharedService),
             const SizedBox(height: 28),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -255,6 +263,98 @@ class OpenFoodFactsCredit extends StatelessWidget {
         icon: const Icon(Icons.open_in_new, size: 16),
         label: const Text('Data from Open Food Facts (ODbL)'),
       ),
+    );
+  }
+}
+
+/// One service for all product pages, so suggestions already loaded for a
+/// category are not asked for again (the search allows 10 a minute).
+final sharedService = OpenFoodFactsService();
+
+/// "Better choices in Austria": products of the same category, sold in the
+/// person's country, with a better Green-Score. Hidden for A+ products, and
+/// when there is nothing to show or the search fails.
+class _BetterChoices extends StatefulWidget {
+  const _BetterChoices(this.product, this.service);
+
+  final Product product;
+  final OpenFoodFactsService service;
+
+  @override
+  State<_BetterChoices> createState() => _BetterChoicesState();
+}
+
+class _BetterChoicesState extends State<_BetterChoices> {
+  Future<List<SearchHit>>? _choices;
+  Country? _country;
+  String? _opening;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final country = context.watch<BasketStore>().country;
+    if (country.code != _country?.code) {
+      _country = country;
+      _choices = widget.service
+          .betterChoices(widget.product, country)
+          .catchError((Object _) => const <SearchHit>[]);
+    }
+  }
+
+  Future<void> _open(SearchHit hit) async {
+    setState(() => _opening = hit.barcode);
+    await openProduct(context, widget.service, hit.barcode);
+    if (mounted) setState(() => _opening = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<SearchHit>>(
+      future: _choices,
+      builder: (context, snapshot) {
+        final hits = snapshot.data;
+        if (hits == null || hits.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Better choices in ${_country!.name}:',
+                  style: AppText.section),
+              const SizedBox(height: 4),
+              Text(
+                widget.product.greenScore.isRated
+                    ? 'Similar products with a better Green-Score.'
+                    : 'Similar products rated A+, A or B.',
+                style: AppText.small.copyWith(color: AppColors.muted),
+              ),
+              const SizedBox(height: 12),
+              for (final hit in hits)
+                ProductTile(
+                  product: Product(
+                    barcode: hit.barcode,
+                    name: hit.name,
+                    brand: hit.brand,
+                    imageUrl: hit.imageUrl,
+                    greenScore: hit.score,
+                  ),
+                  subtitle: hit.brand,
+                  outlined: true,
+                  onTap: _opening == null ? () => _open(hit) : null,
+                  trailing: _opening == hit.barcode
+                      ? const Padding(
+                          padding: EdgeInsets.all(14),
+                          child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                        )
+                      : null,
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

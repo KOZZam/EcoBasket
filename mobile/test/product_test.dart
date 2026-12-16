@@ -152,8 +152,8 @@ void main() {
   });
 
   test('ignores a NOVA group outside 1 to 4', () {
-    final p = Product.fromOpenFoodFacts(
-        {'product_name': 'X', 'nova_group': 7}, barcode: '1')!;
+    final p = Product.fromOpenFoodFacts({'product_name': 'X', 'nova_group': 7},
+        barcode: '1')!;
     expect(p.novaGroup, isNull);
   });
 }

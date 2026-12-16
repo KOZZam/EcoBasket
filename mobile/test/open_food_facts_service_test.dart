@@ -1,7 +1,10 @@
+import 'dart:ui';
 import 'dart:io';
 
 import 'package:ecobasket/config/api_config.dart';
+import 'package:ecobasket/models/country.dart';
 import 'package:ecobasket/models/green_score.dart';
+import 'package:ecobasket/models/product.dart';
 import 'package:ecobasket/services/open_food_facts_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -84,8 +87,7 @@ void main() {
   group('search', () {
     test('asks the search service once, with the app\'s name', () async {
       late http.Request sent;
-      final service = OpenFoodFactsService(
-          client: MockClient((request) async {
+      final service = OpenFoodFactsService(client: MockClient((request) async {
         sent = request;
         return http.Response(
             '{"hits": ['
@@ -116,5 +118,88 @@ void main() {
           client: MockClient((_) async => http.Response('', 429)));
       expect(service.search('x'), throwsA(isA<TooManyRequests>()));
     });
+  });
+
+  group('betterChoices', () {
+    const nutella = Product(
+      barcode: '3017620422003',
+      name: 'Nutella',
+      greenScore: GreenScore.f,
+      categories: ['en:spreads', 'en:sweet-spreads', 'en:hazelnut-spreads'],
+    );
+
+    test('asks for the same category and country, better grades only',
+        () async {
+      final sent = <Uri>[];
+      final service = OpenFoodFactsService(client: MockClient((request) async {
+        sent.add(request.url);
+        return http.Response(
+            '{"hits": ['
+            '{"code": "1", "product_name": "Nougat C", "environmental_score_grade": ["c"]},'
+            '{"code": "2", "product_name": "Dattel B", "environmental_score_grade": "b"},'
+            '{"code": "3017620422003", "product_name": "Nutella itself", "environmental_score_grade": "a"},'
+            '{"code": "3", "product_name": "Haselkuss C", "environmental_score_grade": "c"}'
+            ']}',
+            200);
+      }));
+
+      final hits = await service.betterChoices(nutella, Country.austria);
+
+      expect(sent, hasLength(1));
+      final q = sent.single.queryParameters['q']!;
+      expect(q, contains('categories:"en:hazelnut-spreads"'));
+      expect(q, contains('countries:"en:austria"'));
+      expect(
+          q,
+          contains(
+              'environmental_score_grade:(a-plus OR a OR b OR c OR d OR e)'));
+      expect(sent.single.queryParameters['sort_by'], '-popularity_key');
+      // Best grade first, the product itself left out, popularity kept.
+      expect(hits.map((h) => h.name), ['Dattel B', 'Nougat C', 'Haselkuss C']);
+      expect(hits.first.score, GreenScore.b);
+
+      // The second time comes from the cache.
+      await service.betterChoices(nutella, Country.austria);
+      expect(sent, hasLength(1));
+    });
+
+    test('tries the broader category when the specific one has nothing',
+        () async {
+      final sent = <String>[];
+      final service = OpenFoodFactsService(client: MockClient((request) async {
+        sent.add(request.url.queryParameters['q']!);
+        return http.Response(
+            sent.length == 1
+                ? '{"hits": []}'
+                : '{"hits": [{"code": "9", "product_name": "Jam", "environmental_score_grade": "a"}]}',
+            200);
+      }));
+      final hits = await service.betterChoices(nutella, Country.austria);
+      expect(sent[1], contains('categories:"en:sweet-spreads"'));
+      expect(hits.single.name, 'Jam');
+    });
+
+    test('nothing to ask for A+ products or without a category', () async {
+      final service = OpenFoodFactsService(
+          client: MockClient((_) async => fail('should not be called')));
+      expect(
+          await service.betterChoices(
+              const Product(
+                  barcode: '1',
+                  name: 'X',
+                  greenScore: GreenScore.aPlus,
+                  categories: ['en:spreads']),
+              Country.austria),
+          isEmpty);
+      expect(
+          await service.betterChoices(
+              const Product(barcode: '1', name: 'X'), Country.austria),
+          isEmpty);
+    });
+  });
+
+  test('the device language picks the country, Austria otherwise', () {
+    expect(Country.fromLocale(const Locale('de', 'DE')).name, 'Germany');
+    expect(Country.fromLocale(const Locale('en')).name, 'Austria');
   });
 }

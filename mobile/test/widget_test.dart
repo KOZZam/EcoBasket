@@ -69,7 +69,10 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Made by A.'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Impressum'), 200);
+    await tester.scrollUntilVisible(find.text('Impressum'), 200,
+        scrollable: find.byType(Scrollable).first);
+    // The test machine's language is en-US.
+    expect(find.text('United States'), findsOneWidget);
     expect(find.text('Privacy policy'), findsOneWidget);
     await tester.ensureVisible(find.text('Clear my data'));
     await tester.pumpAndSettle();

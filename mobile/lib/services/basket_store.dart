@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/basket.dart';
+import '../models/country.dart';
 import '../models/product.dart';
 
 /// Keeps the basket, saved carts and scan history on the phone (plan 2.1).
@@ -21,6 +22,7 @@ class BasketStore extends ChangeNotifier {
   static const _basketKey = 'basket_v1';
   static const _cartsKey = 'saved_carts_v1';
   static const _historyKey = 'scan_history_v1';
+  static const _countryKey = 'country_v1';
 
   /// Older scans are dropped beyond this many.
   static const historyLimit = 100;
@@ -99,6 +101,17 @@ class BasketStore extends ChangeNotifier {
     await _write(_cartsKey, _savedCarts);
   }
 
+  /// Where to look for better choices. Until the person picks one in
+  /// Settings, the country of the device's language setting.
+  Country get country =>
+      Country.byCode(_prefs.getString(_countryKey)) ??
+      Country.fromLocale(PlatformDispatcher.instance.locale);
+
+  Future<void> setCountry(Country country) async {
+    await _prefs.setString(_countryKey, country.code);
+    notifyListeners();
+  }
+
   /// Adds a scan to the top of the history. Scanning the same product again
   /// moves it to the top instead of listing it twice.
   Future<void> recordScan(Product product, {DateTime? now}) async {
@@ -120,6 +133,7 @@ class BasketStore extends ChangeNotifier {
       _prefs.remove(_basketKey),
       _prefs.remove(_cartsKey),
       _prefs.remove(_historyKey),
+      _prefs.remove(_countryKey),
     ]);
     notifyListeners();
   }

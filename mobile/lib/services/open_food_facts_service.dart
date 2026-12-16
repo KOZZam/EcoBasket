@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
+import '../models/country.dart';
+import '../models/green_score.dart';
 import '../models/product.dart';
 
 /// Why a product lookup failed. Each case gets its own message on screen.
@@ -99,11 +101,14 @@ class OpenFoodFactsService {
         (kIsWeb ? 'X-User-Agent' : 'User-Agent'): ApiConfig.userAgent,
       };
 
-  Uri searchUri(String query) => Uri.parse(ApiConfig.searchUrl).replace(
+  Uri searchUri(String query, {String? sortBy}) =>
+      Uri.parse(ApiConfig.searchUrl).replace(
         queryParameters: {
           'q': query,
           'page_size': '20',
-          'fields': 'code,product_name,brands,image_front_url',
+          'fields':
+              'code,product_name,brands,image_front_url,environmental_score_grade',
+          if (sortBy != null) 'sort_by': sortBy,
         },
       );
 
@@ -112,12 +117,64 @@ class OpenFoodFactsService {
   Future<List<SearchHit>> search(String query) async {
     final text = query.trim();
     if (text.isEmpty) return const [];
+    return _search(searchUri(text));
+  }
 
+  final _betterChoicesCache = <String, List<SearchHit>>{};
+
+  /// Up to [limit] products in the same category as [product], sold in
+  /// [country], with a better Green-Score: best grade first, then the
+  /// most scanned. Tries the most specific category first, then the one
+  /// above it. Empty for A+ products and products without a category.
+  /// Throws a [LookupException] when the search fails.
+  Future<List<SearchHit>> betterChoices(Product product, Country country,
+      {int limit = 5}) async {
+    // Every grade above the product's; A+, A and B for unrated products.
+    final better = [
+      for (final grade in GreenScore.values)
+        if (grade.isRated &&
+            (product.greenScore.isRated
+                ? grade.index < product.greenScore.index
+                : grade.isGoodChoice))
+          grade,
+    ];
+    final categories = product.categories
+        .where((t) => t.startsWith('en:') && !t.contains('"'))
+        .toList()
+        .reversed
+        .take(2);
+    if (better.isEmpty || categories.isEmpty) return const [];
+
+    for (final category in categories) {
+      final key = '$category|${country.tag}|${better.length}';
+      final cached = _betterChoicesCache[key];
+      final hits = cached ??
+          await _search(searchUri(
+            'categories:"$category" AND countries:"${country.tag}" AND '
+            'environmental_score_grade:(${better.map((g) => g.code).join(' OR ')})',
+            sortBy: '-popularity_key',
+          ));
+      _betterChoicesCache[key] = hits;
+      final choices = hits
+          .where((h) => h.barcode != product.barcode && h.score.isRated)
+          .toList();
+      if (choices.isEmpty) continue;
+      // Best grade first; within a grade, keep the most-scanned order.
+      final rank = {for (final (i, hit) in choices.indexed) hit: i};
+      choices.sort((a, b) {
+        final byGrade = a.score.index.compareTo(b.score.index);
+        return byGrade != 0 ? byGrade : rank[a]!.compareTo(rank[b]!);
+      });
+      return choices.take(limit).toList();
+    }
+    return const [];
+  }
+
+  Future<List<SearchHit>> _search(Uri uri) async {
     final http.Response response;
     try {
-      response = await _client
-          .get(searchUri(text), headers: _headers)
-          .timeout(ApiConfig.timeout);
+      response =
+          await _client.get(uri, headers: _headers).timeout(ApiConfig.timeout);
     } on TimeoutException {
       throw const NoConnection();
     } on http.ClientException {
@@ -151,8 +208,16 @@ class SearchHit {
   final String? brand;
   final String? imageUrl;
 
+  /// Only filled for [OpenFoodFactsService.betterChoices]; plain search
+  /// results are not scored.
+  final GreenScore score;
+
   const SearchHit(
-      {required this.barcode, required this.name, this.brand, this.imageUrl});
+      {required this.barcode,
+      required this.name,
+      this.brand,
+      this.imageUrl,
+      this.score = GreenScore.unknown});
 
   /// Null when the hit has no barcode or name.
   static SearchHit? fromJson(Map<String, dynamic> json) {
@@ -166,8 +231,13 @@ class SearchHit {
       name: name.trim(),
       brand: _brand(json['brands']),
       imageUrl: image is String && image.isNotEmpty ? image : null,
+      score: _score(json['environmental_score_grade']),
     );
   }
+
+  /// The search service sends the grade as "b" or as ["b"].
+  static GreenScore _score(Object? raw) =>
+      GreenScore.parse(raw is List && raw.isNotEmpty ? raw.first : raw);
 
   /// Brands come as tags like "xx:edeka" and "xx:Edeka Bio My Veggie".
   /// Shows the first one with capitals, as it was typed, else the first.

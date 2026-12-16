@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/country.dart';
 import '../services/basket_store.dart';
 import '../services/links.dart';
 import '../theme/app_theme.dart';
@@ -87,6 +88,16 @@ class ProfileScreen extends StatelessWidget {
               onTap: () => openLink(context, Links.openFoodFacts),
             ),
             const SizedBox(height: 28),
+            const Text('Better choices', style: AppText.section),
+            const SizedBox(height: 10),
+            const Text(
+              'Product pages suggest similar products with a better '
+              'Green-Score, sold in:',
+              style: AppText.label,
+            ),
+            const SizedBox(height: 8),
+            const _CountryPicker(),
+            const SizedBox(height: 28),
             const Text('Your data', style: AppText.section),
             const SizedBox(height: 10),
             const Text(
@@ -147,6 +158,42 @@ class _Link extends StatelessWidget {
               decorationColor: AppColors.lime,
               decorationThickness: 2,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CountryPicker extends StatelessWidget {
+  const _CountryPicker();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<BasketStore>();
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.navy),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            value: store.country.code,
+            style: AppText.label,
+            borderRadius: BorderRadius.circular(12),
+            menuMaxHeight: 360,
+            items: [
+              for (final country in Country.all)
+                DropdownMenuItem(
+                    value: country.code, child: Text(country.name)),
+            ],
+            onChanged: (code) {
+              final country = Country.byCode(code);
+              if (country != null) store.setCountry(country);
+            },
           ),
         ),
       ),

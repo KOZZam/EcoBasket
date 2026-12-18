@@ -30,16 +30,16 @@ your own email sender is set up, so **do step 4 first**, then come back here. Ch
 default emails send a link, but EcoBasket needs the code, because a link would open Safari
 rather than the app on the Home Screen.
 
-- Subject: `Your EcoBasket code`
-- Body:
+Open each file below in a text editor (or on GitHub, "Raw"), copy everything, and paste it into the
+template's body (switch the editor to "Source" if it shows one):
 
-```html
-<h2>Your EcoBasket code</h2>
-<p>Enter this code in EcoBasket to sign in:</p>
-<p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
-<p>It works for one hour. If you didn't ask for it, you can ignore this email.</p>
-<p>EcoBasket by A. Creative · <a href="https://ecobasket.acreative.at/privacy.html">Privacy policy</a></p>
-```
+| Template | Subject | Body |
+|---|---|---|
+| Confirm signup | `Welcome to EcoBasket: here's your code` | [`supabase/email-templates/confirm-signup.html`](../supabase/email-templates/confirm-signup.html) |
+| Magic Link | `Your EcoBasket sign-in code` | [`supabase/email-templates/magic-link.html`](../supabase/email-templates/magic-link.html) |
+
+Both show the code (`{{ .Token }}`) in a big lime-bordered box, with the logo on the night sky
+and links to the privacy policy and Impressum. Fonts and logo load from ecobasket.acreative.at.
 
 **Authentication › URL Configuration:** Site URL `https://ecobasket.acreative.at`.
 

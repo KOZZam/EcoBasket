@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>Welcome to EcoBasket</title>
+<style>
+  /* Our own fonts, from our own site. Apple Mail uses them; Gmail and
+     Outlook fall back to the system font. */
+  @font-face { font-family: 'Chewy'; src: url('https://ecobasket.acreative.at/assets/assets/fonts/Chewy-Regular.ttf') format('truetype'); }
+  @font-face { font-family: 'Poppins'; src: url('https://ecobasket.acreative.at/assets/assets/fonts/Poppins-Regular.ttf') format('truetype'); }
+  @font-face { font-family: 'Poppins'; font-weight: 600; src: url('https://ecobasket.acreative.at/assets/assets/fonts/Poppins-SemiBold.ttf') format('truetype'); }
+  @media (max-width: 480px) { .card { padding: 28px 22px !important; } .code { font-size: 34px !important; letter-spacing: 8px !important; } }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#BEE6FF;">
+<!-- Shown next to the subject in the inbox, not in the email. -->
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">One code and your basket is yours to keep.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#BEE6FF;">
+<tr><td align="center" style="padding:0;">
+
+  <!-- Night sky with the logo -->
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#0C1739;">
+  <tr><td align="center" style="padding:28px 16px 36px;">
+    <div style="color:#FFFFFF;font-size:10px;letter-spacing:22px;line-height:10px;padding-bottom:14px;">&#8226; &#183; &#8226; &#183; &#8226;</div>
+    <img src="https://ecobasket.acreative.at/icons/Icon-192.png" width="120" height="120" alt="EcoBasket" style="display:block;border:0;width:120px;height:120px;">
+  </td></tr>
+  </table>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+  <tr><td style="padding:0 16px;">
+
+    <!-- The card -->
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FFFFFF;border-radius:24px;margin-top:-20px;">
+    <tr><td class="card" style="padding:36px 36px 32px;font-family:Poppins,'Helvetica Neue',Helvetica,Arial,sans-serif;color:#0C1739;font-size:16px;line-height:1.55;">
+      <h1 style="margin:0 0 14px;font-family:Chewy,'Arial Rounded MT Bold','Helvetica Neue',Arial,sans-serif;font-weight:normal;font-size:32px;line-height:1.15;color:#0C1739;">Welcome to EcoBasket!</h1>
+      <p style="margin:0 0 22px;">We're so glad you're here. Type this code into EcoBasket to finish creating your account:</p>
+
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr><td align="center" style="background:#F7F7F7;border:3px solid #C9D522;border-radius:18px;padding:20px 12px;">
+        <div style="font-size:13px;color:#5A6278;padding-bottom:6px;">Your code</div>
+        <div class="code" style="font-family:Poppins,'Helvetica Neue',Helvetica,Arial,sans-serif;font-weight:600;font-size:40px;letter-spacing:12px;color:#0C1739;">{{ .Token }}</div>
+      </td></tr>
+      </table>
+
+      <p style="margin:22px 0 0;">It works for one hour. From then on, every basket you save counts towards your foodprint: this month, this year and since you started, on every device you sign in on.</p>
+      <p style="margin:22px 0 0;font-size:14px;color:#5A6278;">Didn't ask for an account? Then someone typed your address by mistake. Just ignore this email: without the code, no account is created.</p>
+    </td></tr>
+    </table>
+
+    <!-- Footer -->
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tr><td align="center" style="padding:24px 8px 36px;font-family:Poppins,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#0C1739;">
+      Happy shopping! &#x1F9FA;<br>
+      <a href="https://ecobasket.acreative.at" style="color:#0C1739;font-weight:600;">EcoBasket</a> is made by A. Creative, Vienna<br>
+      <a href="https://ecobasket.acreative.at/privacy.html" style="color:#0C1739;">Privacy policy</a> &#183;
+      <a href="https://ecobasket.acreative.at/impressum.html" style="color:#0C1739;">Impressum</a> &#183;
+      <a href="mailto:admin@acreative.at" style="color:#0C1739;">admin@acreative.at</a>
+    </td></tr>
+    </table>
+
+  </td></tr>
+  </table>
+
+</td></tr>
+</table>
+</body>
+</html>

@@ -25,6 +25,13 @@ create table if not exists public.saved_carts (
   primary key (user_id, id)
 );
 
+-- Signed-in people may use the tables (row level security below still
+-- limits them to their own rows). Newer Supabase projects don't grant this
+-- by default. Visitors who aren't signed in get no access at all.
+grant select, insert, update, delete on public.user_state to authenticated;
+grant select, insert, update, delete on public.saved_carts to authenticated;
+revoke all on public.user_state, public.saved_carts from anon;
+
 alter table public.user_state enable row level security;
 alter table public.saved_carts enable row level security;
 

@@ -84,7 +84,15 @@ class SupabaseBackend implements AccountBackend {
   static Future<void> _guard(Future<Object?> Function() action) async {
     try {
       await action();
-    } on AuthRetryableFetchException {
+    } on AuthRetryableFetchException catch (e) {
+      debugPrint('Sign-in failed: ${e.message} (${e.statusCode})');
+      // gotrue uses this both for no connection (no status) and for errors
+      // on Supabase's side (5xx), such as the email not being sent.
+      if (e.statusCode != null) {
+        throw const AccountError(
+            'Something went wrong on our side, so we couldn\'t send or check '
+            'your code. Please try again in a few minutes.');
+      }
       throw const AccountError(
           'Couldn\'t reach the server. Check your connection and try again.');
     } on AuthException catch (e) {

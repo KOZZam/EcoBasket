@@ -38,9 +38,17 @@ jobs:
           flutter test
       - name: Build
         working-directory: mobile
+        # Accounts (D8): the Supabase URL and publishable key are repository
+        # variables (Settings > Secrets and variables > Actions > Variables).
+        # Both are public by design; without them the app has no accounts.
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: >
           flutter build web --release --no-web-resources-cdn
           --pwa-strategy=none --base-href "$BASE_HREF"
+          --dart-define=SUPABASE_URL="$SUPABASE_URL"
+          --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: mobile/build/web

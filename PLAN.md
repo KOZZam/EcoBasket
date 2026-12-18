@@ -17,17 +17,20 @@ Written 15 December 2026, from a review of the local `project-cleanup` branch (l
 
 | ID | Decision | Status |
 |---|---|---|
-| D1 | No login or accounts in version 1 | Decided |
+| D1 | No login or accounts in version 1 | Replaced by D8, 18 Dec 2026 |
 | D2 | Show an A–E score, not kg CO₂ | Decided |
 | D3 | UI follows the "MVP 3" screens in [Figma](https://www.figma.com/design/0B6RC0VTFn7Oaeii88aSnZ/App?node-id=0-1) | Decided |
 | D4 | Drop the Flask server; the app asks Open Food Facts directly | Decided 15 Dec 2026 |
 | D5 | Call the score "Green-Score", not "Eco-Score" | Decided 15 Dec 2026 |
 | D6 | Where Figma shows g CO₂e, show the A–E score instead | Decided 15 Dec 2026 |
 | D7 | Navigation bar: flat bar with Search (not the raised scan button) | Decided 15 Dec 2026 |
+| D8 | Optional accounts with Supabase (EU, Frankfurt), sign-in by emailed code, no passwords | Decided 18 Dec 2026 |
 
 **Why D4.** Without accounts, the server's only job is to pass on Open Food Facts data.
 Open Food Facts allows 15 product lookups a minute per IP address. Through our server, all users would share that limit. When the app asks directly, the limit applies per user. It also means no hosting cost and nothing to keep running during Apple's review.
 *If you keep Flask, do the tasks in "Only if Flask stays" at the end of this file before phase 1.*
+
+**Why D8.** The Home screen shows choices this month, this year and since the start. In the browser alone those figures are lost when Safari clears site data or the person changes phone, so they need to be kept in an account. The app still works without one.
 
 **Why D5.** Open Food Facts renamed Eco-Score to Green-Score at the end of 2024, after a complaint that "eco" could be confused with organic. The A–E idea is unchanged.
 
@@ -205,9 +208,17 @@ Not needed: D4 dropped the Flask server, so these tasks will not be done. The ol
 - [ ] **F.7 Host it** with HTTPS, PostgreSQL and a production server, and replace `localhost` in `api_config.dart`.
 - [ ] **F.8 Solve the shared lookup limit** of 15 a minute, for example by saving products after the first lookup.
 
+## Accounts (D8, added 18 December 2026)
+
+- [x] **A.1 Sign-in and sync in the app.** Settings › Your account, "Sign in to keep your figures" on Home, sign-in screen with an emailed code, sync of basket, saved carts, scan history and country, Sign out, Delete my account. Database layout and row level security in `supabase/schema.sql`. Without Supabase settings in the build the app works as before.
+  - Check: `flutter test` (account_test.dart with a fake server). Passed 18 Dec 2026. Not yet tried against a real Supabase project (A.2).
+- [ ] **A.2 Set up the Supabase project (You, with help):** follow `docs/accounts-setup.md`: project in Frankfurt, run the schema, email template with the code, own SMTP sender, sign the DPA, add the URL and publishable key to GitHub.
+- [ ] **A.3 Test on the iPhone:** sign up, sign in on a second device, delete a cart on one and see it go on the other, Delete my account.
+- [ ] **A.4 Privacy policy:** updated 18 Dec 2026 for accounts (Supabase, Frankfurt, SCCs, Gmail as sender). Ask the adviser to check it before accounts go live.
+
 ## Later, not in version 1
 
-Accounts and sync between devices, kg CO₂ values, Android release, non-food products.
+kg CO₂ values, Android release, non-food products.
 
 ## Sources
 

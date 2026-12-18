@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/basket.dart';
+import '../services/account_service.dart';
 import '../services/basket_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_nav_bar.dart';
@@ -12,6 +13,7 @@ import 'my_carts_screen.dart';
 import 'profile_screen.dart';
 import 'scanner_screen.dart';
 import 'search_screen.dart';
+import 'sign_in_screen.dart';
 
 /// The app shell: four places plus the scanner, reached from the flat bar.
 class HomeScreen extends StatefulWidget {
@@ -123,6 +125,21 @@ class HomeTab extends StatelessWidget {
                             decoration: TextDecoration.underline)),
                   ),
                 ),
+                // The figures are only kept for good with an account.
+                if (context.watch<AccountService>() case final account
+                    when account.available && !account.signedIn)
+                  Center(
+                    child: TextButton(
+                      onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const SignInScreen())),
+                      child: Text('Sign in to keep your figures',
+                          style: AppText.label.copyWith(
+                              color: AppColors.muted,
+                              decoration: TextDecoration.underline)),
+                    ),
+                  ),
               ],
             ),
           ],

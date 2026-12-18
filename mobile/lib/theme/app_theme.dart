@@ -18,6 +18,9 @@ abstract final class AppColors {
   /// Edge of the phone outline around the app on desktop.
   static const phoneEdge = Color(0xFF2A3557);
 
+  /// Error messages on white: dark red, for contrast (orange is too light).
+  static const errorText = Color(0xFFB3261E);
+
   /// Soft orange: the search box border and the scanner hint bubble.
   static const orangeSoft = Color(0xFFFFA587);
   static const orangeMist = Color(0xE6FFE9E3);

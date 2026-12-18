@@ -1,10 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'config/account_config.dart';
 
 import 'screens/home_screen.dart';
+import 'services/account_backend.dart';
+import 'services/account_service.dart';
 import 'services/basket_store.dart';
+import 'services/supabase_backend.dart';
 import 'theme/app_theme.dart';
 import 'widgets/responsive_frame.dart';
 
@@ -18,20 +26,45 @@ Future<void> main() async {
         .setBarcodeLibraryScriptUrl('vendor/zxing/zxing-0.19.1.min.js');
   }
   final store = await BasketStore.load();
-  runApp(EcoBasketApp(store: store));
+  final account = AccountService(store, await _accountBackend());
+  runApp(EcoBasketApp(store: store, account: account));
+  // After the first frame, so a slow network never delays the app.
+  unawaited(account.start());
 }
 
-/// No login (decision D1): the app opens on Home, and everything the person
-/// saves stays on the phone in [BasketStore].
+/// The account server, when this build has its settings (see
+/// AccountConfig); otherwise none, and the app has no account option.
+Future<AccountBackend?> _accountBackend() async {
+  if (!AccountConfig.enabled) return null;
+  try {
+    await Supabase.initialize(
+      url: AccountConfig.supabaseUrl,
+      publishableKey: AccountConfig.supabaseKey,
+    );
+    return SupabaseBackend();
+  } catch (e) {
+    debugPrint('Accounts are off: $e');
+    return null;
+  }
+}
+
+/// The app opens on Home, and everything the person saves stays on the
+/// phone in [BasketStore]. Signing in is optional; [AccountService] then
+/// keeps a copy in their account.
 class EcoBasketApp extends StatelessWidget {
-  const EcoBasketApp({super.key, required this.store});
+  EcoBasketApp({super.key, required this.store, AccountService? account})
+      : account = account ?? AccountService(store, null);
 
   final BasketStore store;
+  final AccountService account;
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: store,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: store),
+        ChangeNotifierProvider.value(value: account),
+      ],
       child: MaterialApp(
         title: 'EcoBasket',
         debugShowCheckedModeBanner: false,

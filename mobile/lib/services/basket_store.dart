@@ -9,7 +9,8 @@ import '../models/product.dart';
 import 'device_location.dart';
 
 /// Keeps the basket, saved carts and scan history on the phone (plan 2.1).
-/// Nothing is sent anywhere; there are no accounts (decision D1).
+/// When the person signs in, [AccountService] copies it to their account
+/// and back, through [cloudData] and [applyRemote].
 class BasketStore extends ChangeNotifier {
   BasketStore(this._prefs) {
     _basket = _readList(_basketKey, BasketItem.fromJson);
@@ -24,6 +25,8 @@ class BasketStore extends ChangeNotifier {
   static const _cartsKey = 'saved_carts_v1';
   static const _historyKey = 'scan_history_v1';
   static const _countryKey = 'country_v1';
+  static const _changedKey = 'state_changed_at_v1';
+  static const _syncedKey = 'synced_cart_ids_v1';
 
   /// Older scans are dropped beyond this many.
   static const historyLimit = 100;
@@ -120,6 +123,7 @@ class BasketStore extends ChangeNotifier {
 
   Future<void> setCountry(Country country) async {
     await _prefs.setString(_countryKey, country.code);
+    await _touch();
     notifyListeners();
   }
 
@@ -145,8 +149,114 @@ class BasketStore extends ChangeNotifier {
       _prefs.remove(_cartsKey),
       _prefs.remove(_historyKey),
       _prefs.remove(_countryKey),
+      _prefs.remove(_syncedKey),
     ]);
+    // Newer than the account's copy, so a signed-in person's account is
+    // emptied too rather than filling this device again.
+    await _touch();
     notifyListeners();
+  }
+
+  // ---- Account sync -------------------------------------------------------
+
+  /// When the basket, history or country last changed on this device.
+  DateTime? get stateChangedAt =>
+      DateTime.tryParse(_prefs.getString(_changedKey) ?? '');
+
+  Future<void> _touch() =>
+      _prefs.setString(_changedKey, DateTime.now().toUtc().toIso8601String());
+
+  /// Ids of the saved carts the account had at the last sync. A cart that
+  /// is missing from the account but listed here was deleted on another
+  /// device; one that isn't listed is new on this one.
+  Set<String>? get syncedCartIds => _prefs.getStringList(_syncedKey)?.toSet();
+
+  Future<void> setSyncedCartIds(Set<String> ids) =>
+      _prefs.setStringList(_syncedKey, ids.toList());
+
+  /// Everything an account keeps, as it is on this device now.
+  CloudData get cloudData => CloudData(
+        basket: basket,
+        history: history,
+        savedCarts: savedCarts,
+        country: _prefs.getString(_countryKey),
+        changedAt: stateChangedAt,
+      );
+
+  /// Combines the account's copy with this device's.
+  ///
+  /// Saved carts: the account's, plus carts made here since the last sync.
+  /// The first time (just signed in) nothing was synced yet, so every cart
+  /// on this device is kept. Basket, history and country: the newer side
+  /// wins; the first time they are combined.
+  Future<void> applyRemote(CloudData remote) async {
+    final synced = syncedCartIds;
+    final firstSync = synced == null;
+    final remoteIds = {for (final c in remote.savedCarts) c.id};
+    final carts = <SavedCart>[
+      ...remote.savedCarts,
+      for (final c in _savedCarts)
+        if (!remoteIds.contains(c.id) && (firstSync || !synced.contains(c.id)))
+          c,
+    ]..sort((a, b) => b.savedAt.compareTo(a.savedAt));
+    _savedCarts = carts;
+
+    final localChanged = stateChangedAt;
+    if (firstSync) {
+      _basket = _mergeBaskets(_basket, remote.basket);
+      _history = _mergeHistory(_history, remote.history);
+      if (!countryChosen && remote.country != null) {
+        await _prefs.setString(_countryKey, remote.country!);
+      }
+      await _touch();
+    } else if (remote.changedAt != null &&
+        (localChanged == null || remote.changedAt!.isAfter(localChanged))) {
+      _basket = List.of(remote.basket);
+      _history = List.of(remote.history);
+      if (remote.country != null) {
+        await _prefs.setString(_countryKey, remote.country!);
+      }
+      await _prefs.setString(
+          _changedKey, remote.changedAt!.toUtc().toIso8601String());
+    }
+    await _prefs.setString(
+        _cartsKey, jsonEncode([for (final c in _savedCarts) c.toJson()]));
+    await _prefs.setString(
+        _basketKey, jsonEncode([for (final i in _basket) i.toJson()]));
+    await _prefs.setString(
+        _historyKey, jsonEncode([for (final r in _history) r.toJson()]));
+    notifyListeners();
+  }
+
+  /// Both baskets in one; a product in both keeps the larger quantity.
+  static List<BasketItem> _mergeBaskets(
+      List<BasketItem> local, List<BasketItem> remote) {
+    final merged = List.of(local);
+    for (final item in remote) {
+      final i =
+          merged.indexWhere((m) => m.product.barcode == item.product.barcode);
+      if (i < 0) {
+        merged.add(item);
+      } else if (item.quantity > merged[i].quantity) {
+        merged[i] = item;
+      }
+    }
+    return merged;
+  }
+
+  /// Both histories in one, newest first, each product once.
+  static List<ScanRecord> _mergeHistory(
+      List<ScanRecord> local, List<ScanRecord> remote) {
+    final byBarcode = <String, ScanRecord>{};
+    for (final r in [...local, ...remote]) {
+      final seen = byBarcode[r.product.barcode];
+      if (seen == null || r.scannedAt.isAfter(seen.scannedAt)) {
+        byBarcode[r.product.barcode] = r;
+      }
+    }
+    final merged = byBarcode.values.toList()
+      ..sort((a, b) => b.scannedAt.compareTo(a.scannedAt));
+    return merged.take(historyLimit).toList();
   }
 
   List<T> _readList<T>(String key, T Function(Map<String, dynamic>) fromJson) {
@@ -166,8 +276,27 @@ class BasketStore extends ChangeNotifier {
   }
 
   Future<void> _write(String key, List<dynamic> items) async {
+    if (key != _cartsKey) await _touch();
     notifyListeners();
     await _prefs.setString(
         key, jsonEncode([for (final i in items) i.toJson()]));
   }
+}
+
+/// What an account keeps: the same as this device, plus when the basket,
+/// history or country last changed.
+class CloudData {
+  const CloudData({
+    this.basket = const [],
+    this.history = const [],
+    this.savedCarts = const [],
+    this.country,
+    this.changedAt,
+  });
+
+  final List<BasketItem> basket;
+  final List<ScanRecord> history;
+  final List<SavedCart> savedCarts;
+  final String? country;
+  final DateTime? changedAt;
 }

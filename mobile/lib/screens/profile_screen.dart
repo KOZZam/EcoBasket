@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/country.dart';
+import '../services/account_service.dart';
 import '../services/basket_store.dart';
 import '../services/find_country.dart';
 import '../services/links.dart';
 import '../theme/app_theme.dart';
 import '../widgets/basket_counter.dart';
+import 'sign_in_screen.dart';
 
-/// Settings, support and data (Figma 10, without the account parts: D1).
+/// Settings, support, the optional account and data (Figma 10).
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -17,9 +19,12 @@ class ProfileScreen extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Clear my data?'),
-        content: const Text(
-          'This removes your basket, saved carts and scan history from this '
-          'phone. It can\'t be undone.',
+        content: Text(
+          context.read<AccountService>().signedIn
+              ? 'This removes your basket, saved carts and scan history from '
+                  'this phone and from your account. It can\'t be undone.'
+              : 'This removes your basket, saved carts and scan history from '
+                  'this phone. It can\'t be undone.',
         ),
         actions: [
           TextButton(
@@ -102,13 +107,18 @@ class ProfileScreen extends StatelessWidget {
               text: 'Use my location',
               onTap: () => useMyLocation(context),
             ),
+            const _AccountSection(),
             const SizedBox(height: 28),
             const Text('Your data', style: AppText.section),
             const SizedBox(height: 10),
-            const Text(
-              'There is no account. Your basket, carts and scan history stay '
-              'on this phone. Scanned barcodes are sent to Open Food Facts to '
-              'look up the product.',
+            Text(
+              context.watch<AccountService>().signedIn
+                  ? 'Your basket, carts and scan history are on this phone '
+                      'and in your account. Scanned barcodes are sent to '
+                      'Open Food Facts to look up the product.'
+                  : 'Your basket, carts and scan history stay on this phone. '
+                      'Scanned barcodes are sent to Open Food Facts to look '
+                      'up the product.',
               style: AppText.label,
             ),
             const SizedBox(height: 20),
@@ -176,8 +186,8 @@ class _CountryPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<BasketStore>();
-    return Align(
-      alignment: Alignment.centerLeft,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 280),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
@@ -186,6 +196,9 @@ class _CountryPicker extends StatelessWidget {
         ),
         child: DropdownButtonHideUnderline(
           child: DropdownButton<String>(
+            // Fills the width it has, so a long country name in large text
+            // wraps the menu instead of running off the screen.
+            isExpanded: true,
             value: store.country.code,
             style: AppText.label,
             borderRadius: BorderRadius.circular(12),
@@ -202,6 +215,126 @@ class _CountryPicker extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Your account": sign in, or who is signed in, with sign-out and delete.
+/// Hidden when this build has no account server.
+class _AccountSection extends StatelessWidget {
+  const _AccountSection();
+
+  Future<bool> _confirm(BuildContext context,
+      {required String title,
+      required String message,
+      required String action}) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.errorText),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  void _say(BuildContext context, String text) =>
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+        content: Text(text),
+        behavior: SnackBarBehavior.floating,
+      ));
+
+  Future<void> _signOut(BuildContext context, AccountService account) async {
+    final unsaved = account.status == SyncStatus.failed;
+    if (!await _confirm(context,
+        title: 'Sign out?',
+        message: unsaved
+            ? 'Some changes couldn\'t be saved to your account yet and will '
+                'be lost. Your data is removed from this phone.'
+            : 'Your data stays in your account and is removed from this '
+                'phone. Sign in again to get it back.',
+        action: 'Sign out')) {
+      return;
+    }
+    await account.signOut();
+    if (context.mounted) _say(context, 'Signed out.');
+  }
+
+  Future<void> _delete(BuildContext context, AccountService account) async {
+    if (!await _confirm(context,
+        title: 'Delete your account?',
+        message: 'This deletes your account with all its baskets, carts and '
+            'figures, and removes them from this phone. It can\'t be undone.',
+        action: 'Delete')) {
+      return;
+    }
+    try {
+      await account.deleteAccount();
+      if (context.mounted) _say(context, 'Your account was deleted.');
+    } catch (_) {
+      if (context.mounted) {
+        _say(context,
+            'Couldn\'t delete your account. Check your connection and try again.');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = context.watch<AccountService>();
+    if (!account.available) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 28),
+        const Text('Your account', style: AppText.section),
+        const SizedBox(height: 10),
+        if (!account.signedIn) ...[
+          const Text(
+            'Sign in to keep your baskets and your choices over time, and to '
+            'see them on all your devices. No password needed.',
+            style: AppText.label,
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(190, 48)),
+            onPressed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const SignInScreen())),
+            child: const Text('Sign in'),
+          ),
+        ] else ...[
+          Text('Signed in as ${account.email}', style: AppText.label),
+          const SizedBox(height: 4),
+          Text(
+            switch (account.status) {
+              SyncStatus.syncing => 'Saving…',
+              SyncStatus.failed =>
+                'Not saved to your account yet. It will try again.',
+              _ => 'Everything is saved to your account.',
+            },
+            style: AppText.small.copyWith(
+                color: account.status == SyncStatus.failed
+                    ? AppColors.errorText
+                    : AppColors.muted),
+          ),
+          if (account.status == SyncStatus.failed)
+            _Link(text: 'Try again', onTap: account.retry),
+          _Link(text: 'Sign out', onTap: () => _signOut(context, account)),
+          _Link(
+              text: 'Delete my account',
+              onTap: () => _delete(context, account)),
+        ],
+      ],
     );
   }
 }

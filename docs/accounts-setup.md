@@ -25,7 +25,8 @@ Screen names are as of December 2026; Supabase sometimes moves things around.
 - Email provider: on. Confirm email: on.
 - Email OTP length: 6. Email OTP expiration: 3600 seconds (the app says "works for one hour").
 
-**Authentication › Emails › Templates.** Change **both "Confirm signup" and "Magic Link"**. The
+**Authentication › Emails › Templates.** On the Free plan the templates are locked until
+your own email sender is set up, so **do step 4 first**, then come back here. Change **both "Confirm signup" and "Magic Link"**. The
 default emails send a link, but EcoBasket needs the code, because a link would open Safari
 rather than the app on the Home Screen.
 

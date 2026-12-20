@@ -47,6 +47,8 @@ Thought experiment: launch as a web app at a subdomain of acreative.at instead o
   - 16 December 2026: web only for now. The App Store tasks below (0.2, 0.6, 0.7, 5.1–5.4, 5.6, 5.8, 6.x) are on hold and not needed for the web version.
 - [x] **W.6 Count visitors** with GoatCounter (no cookies, no IP addresses kept), dashboard at https://ecobasket.goatcounter.com. Privacy policy updated 20 Dec 2026.
   - Check: the script loads on the built site and skips localhost. Passed 20 Dec 2026.
+- [x] **W.7 Install instructions:** a card on Home (phones, until "Not now") and "Use it like an app" in Settings, with the steps for this device: iPhone/iPad Safari or other browsers, Android, Chrome/Edge on a computer, Safari on a Mac (Add to Dock). One-tap Install button where Chrome or Edge offers it. Hidden once opened as an installed app, and in desktop Firefox. Covers the Home Screen hint of W.4.
+  - Check: `flutter test` (install_test.dart), and the card and steps seen in the browser preview at phone size. Passed 20 Dec 2026. Still to see on a real iPhone and Android phone, including whether Android Chrome shows the one-tap button.
 
 ## Phase 0: Prepare
 

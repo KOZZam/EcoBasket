@@ -40,6 +40,20 @@
   <!-- Loading screen (Figma 1). The app draws over it once it has started. -->
   <img src="icons/logo.svg" alt="EcoBasket" width="262" height="116"
        style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);max-width:70vw;height:auto">
+  <script>
+    // Chrome and Edge offer to install the app early, often before the app
+    // has started, so keep the offer for the app's Install button.
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.ecoInstallPrompt = e;
+      window.dispatchEvent(new Event('ecoinstallchange'));
+    });
+    window.addEventListener('appinstalled', function () {
+      window.ecoInstallPrompt = null;
+      window.ecoInstalled = true;
+      window.dispatchEvent(new Event('ecoinstallchange'));
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
   <!-- Visitor counts without cookies, see privacy.html section 3. -->
   <script data-goatcounter="https://ecobasket.goatcounter.com/count"

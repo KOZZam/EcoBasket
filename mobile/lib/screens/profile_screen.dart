@@ -6,8 +6,10 @@ import '../services/account_service.dart';
 import '../services/basket_store.dart';
 import '../services/find_country.dart';
 import '../services/links.dart';
+import '../services/install_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/basket_counter.dart';
+import '../widgets/install_hint.dart';
 import 'sign_in_screen.dart';
 
 /// Settings, support, the optional account and data (Figma 10).
@@ -108,6 +110,7 @@ class ProfileScreen extends StatelessWidget {
               onTap: () => useMyLocation(context),
             ),
             const _AccountSection(),
+            const _InstallSection(),
             const SizedBox(height: 28),
             const Text('Your data', style: AppText.section),
             const SizedBox(height: 10),
@@ -334,6 +337,41 @@ class _AccountSection extends StatelessWidget {
               text: 'Delete my account',
               onTap: () => _delete(context, account)),
         ],
+      ],
+    );
+  }
+}
+
+/// How to add EcoBasket to the Home Screen, until it is installed.
+class _InstallSection extends StatelessWidget {
+  const _InstallSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final install = context.watch<InstallService?>();
+    if (install == null || !install.available) return const SizedBox.shrink();
+    final texts = InstallTexts.of(install.way);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 28),
+        const Text('Use it like an app', style: AppText.section),
+        const SizedBox(height: 10),
+        Text(texts.why, style: AppText.label),
+        if (install.canPrompt) ...[
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.navy,
+                  minimumSize: const Size(160, 48)),
+              onPressed: () => startInstall(context),
+              child: const Text('Install EcoBasket'),
+            ),
+          ),
+        ] else
+          _Link(text: texts.title, onTap: () => showInstallSteps(context)),
       ],
     );
   }

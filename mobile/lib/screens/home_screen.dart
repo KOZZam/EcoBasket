@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_nav_bar.dart';
 import '../widgets/basket_counter.dart';
 import '../widgets/design_canvas.dart';
+import '../widgets/install_hint.dart';
 import 'history_screen.dart';
 import 'my_carts_screen.dart';
 import 'profile_screen.dart';
@@ -112,6 +113,7 @@ class HomeTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 _Clouds(stats),
+                const InstallHintCard(),
                 const SizedBox(height: 8),
                 Center(
                   child: TextButton(

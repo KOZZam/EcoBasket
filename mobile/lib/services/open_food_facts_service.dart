@@ -38,10 +38,12 @@ class LookupFailed extends LookupException {
 
 /// Looks up products directly in Open Food Facts, using API v3.
 class OpenFoodFactsService {
-  OpenFoodFactsService({http.Client? client})
-      : _client = client ?? http.Client();
+  OpenFoodFactsService({http.Client? client, DateTime Function()? now})
+      : _client = client ?? http.Client(),
+        _now = now ?? DateTime.now;
 
   final http.Client _client;
+  final DateTime Function() _now;
 
   Uri productUri(String barcode) => Uri.parse(ApiConfig.offBaseUrl).replace(
         path: '/api/v3/product/${Uri.encodeComponent(barcode)}',
@@ -101,7 +103,7 @@ class OpenFoodFactsService {
         (kIsWeb ? 'X-User-Agent' : 'User-Agent'): ApiConfig.userAgent,
       };
 
-  Uri searchUri(String query, {String? sortBy}) =>
+  Uri searchUri(String query, {String? sortBy, String? languages}) =>
       Uri.parse(ApiConfig.searchUrl).replace(
         queryParameters: {
           'q': query,
@@ -109,16 +111,72 @@ class OpenFoodFactsService {
           'fields':
               'code,product_name,brands,image_front_url,environmental_score_grade',
           if (sortBy != null) 'sort_by': sortBy,
+          if (languages != null) 'langs': languages,
         },
       );
 
+  /// What to ask the search service for [text], or null when [text] has
+  /// nothing to search for. The last word can be unfinished: "haferm" finds
+  /// Hafermilch. Products sold in [country] come first.
+  static String? nameQuery(String text, Country country) {
+    // These characters and words have a meaning in the search language.
+    final words = text
+        .toLowerCase()
+        .replaceAll(RegExp(r'[+\-!(){}\[\]^"~*?:\\/|<>=,;]|&&'), ' ')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.contains(RegExp(r'[\p{L}\p{N}]', unicode: true)))
+        .toList();
+    if (words.isEmpty) return null;
+    final last = words.removeLast();
+    return [
+      ...words,
+      _barcode.hasMatch(last) ? last : '($last OR $last*)',
+      '(countries:"${country.tag}"^5 OR countries:*)',
+    ].join(' ');
+  }
+
+  static final _barcode = RegExp(r'^\d{8,14}$');
+
+  final _searchCache = <String, Future<List<SearchHit>>>{};
+
   /// Finds products by name. Results have no score: open one with [lookUp].
   /// Throws a [LookupException] when the search fails.
-  Future<List<SearchHit>> search(String query) async {
-    final text = query.trim();
-    if (text.isEmpty) return const [];
-    return _search(searchUri(text));
+  Future<List<SearchHit>> search(String text,
+      {Country country = Country.austria}) {
+    final query = nameQuery(text, country);
+    if (query == null) return Future.value(const []);
+    // Keeps the request, not only its answer, so pressing search while the
+    // same words are being looked up doesn't ask twice.
+    final cached = _searchCache[query];
+    if (cached != null) return cached;
+    final hits = _search(searchUri(query, languages: country.searchLanguages));
+    _searchCache[query] = hits;
+    hits.then((_) {}, onError: (_) {
+      _searchCache.remove(query);
+    });
+    return hits;
   }
+
+  /// [search] for words that are still being typed. Null when it would use up
+  /// the searches Open Food Facts allows; pressing search still works then.
+  Future<List<SearchHit>?> searchWhileTyping(String text,
+      {Country country = Country.austria}) async {
+    final query = nameQuery(text, country);
+    if (query == null) return null;
+    if (!_searchCache.containsKey(query)) {
+      final minuteAgo = _now().subtract(const Duration(minutes: 1));
+      _searchTimes.removeWhere((t) => t.isBefore(minuteAgo));
+      if (_searchTimes.length >= maxSearchesWhileTyping) return null;
+    }
+    return search(text, country: country);
+  }
+
+  /// Of the 10 searches a minute, typing leaves a few for pressing search and
+  /// for better choices.
+  static const maxSearchesWhileTyping = 6;
+
+  /// When the last searches of any kind were sent.
+  final _searchTimes = <DateTime>[];
 
   final _betterChoicesCache = <String, List<SearchHit>>{};
 
@@ -171,6 +229,7 @@ class OpenFoodFactsService {
   }
 
   Future<List<SearchHit>> _search(Uri uri) async {
+    _searchTimes.add(_now());
     final http.Response response;
     try {
       response =

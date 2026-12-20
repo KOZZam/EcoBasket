@@ -1,16 +1,22 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/country.dart';
 import '../models/product.dart';
+import '../services/basket_store.dart';
 import '../services/open_food_facts_service.dart';
+import '../services/word_suggestions.dart';
 import '../theme/app_theme.dart';
 import '../widgets/basket_counter.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/product_tile.dart';
 import 'scanner_screen.dart';
 
-/// Search by name (Figma 4.2, plan 3.8). Searches when the person presses
-/// search on the keyboard, not on every letter: Open Food Facts allows 10
-/// searches a minute.
+/// Search by name (Figma 4.2, plans 3.8 and W.10). Completes words from a list
+/// in the app, and shows products once the person pauses typing. Open Food
+/// Facts allows 10 searches a minute, so not on every letter.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, this.service});
 
@@ -26,34 +32,99 @@ class _SearchScreenState extends State<SearchScreen> {
       widget.service ?? OpenFoodFactsService();
   final _controller = TextEditingController();
 
+  /// How long typing has to pause before the app looks for products.
+  static const _pause = Duration(milliseconds: 500);
+
+  List<String> _words = const [];
   List<SearchHit>? _hits;
   String? _error;
   bool _searching = false;
+
+  /// True when products only come after pressing search.
+  bool _pressSearch = false;
   String? _opening;
+
+  Timer? _timer;
+  String _typed = '';
+
+  /// Counts up with every change, so a late answer to older words is dropped.
+  int _turn = 0;
+
+  Country get _country => context.read<BasketStore>().country;
 
   @override
   void dispose() {
+    _timer?.cancel();
     _controller.dispose();
     if (widget.service == null) _service.close();
     super.dispose();
   }
 
+  void _onTyping(String value) {
+    final text = value.trim();
+    if (text == _typed) return;
+    _typed = text;
+    _timer?.cancel();
+    _turn++;
+    setState(() {
+      _searching = false;
+      _pressSearch = false;
+      _error = null;
+      _words = suggestWords(text, _country);
+      if (text.isEmpty) _hits = null;
+    });
+    // A barcode is only worth looking up when it is complete.
+    if (text.length >= 3 && !RegExp(r'^\d+$').hasMatch(text)) {
+      _timer = Timer(_pause, () => _searchWhileTyping(text));
+    }
+  }
+
+  Future<void> _searchWhileTyping(String text) async {
+    final turn = _turn;
+    List<SearchHit>? hits;
+    try {
+      hits = await _service.searchWhileTyping(text, country: _country);
+    } on LookupException {
+      // Nobody asked for this search, so it fails quietly.
+    }
+    if (!mounted || turn != _turn) return;
+    setState(() {
+      _hits = hits;
+      _pressSearch = hits == null;
+    });
+  }
+
   Future<void> _search() async {
-    final query = _controller.text.trim();
-    if (query.isEmpty || _searching) return;
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
     FocusScope.of(context).unfocus();
+    _timer?.cancel();
+    _typed = text;
+    final turn = ++_turn;
     setState(() {
       _searching = true;
+      _pressSearch = false;
       _error = null;
+      _words = const [];
     });
+    List<SearchHit>? hits;
+    String? error;
     try {
-      final hits = await _service.search(query);
-      if (mounted) setState(() => _hits = hits);
+      hits = await _service.search(text, country: _country);
     } catch (e) {
-      if (mounted) setState(() => _error = searchErrorMessage(e));
-    } finally {
-      if (mounted) setState(() => _searching = false);
+      error = searchErrorMessage(e);
     }
+    if (!mounted || turn != _turn) return;
+    setState(() {
+      _searching = false;
+      _hits = hits;
+      _error = error;
+    });
+  }
+
+  void _pickWord(String word) {
+    _controller.text = word;
+    _search();
   }
 
   Future<void> _open(SearchHit hit) async {
@@ -70,6 +141,7 @@ class _SearchScreenState extends State<SearchScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
           children: [
             const Align(
@@ -78,10 +150,16 @@ class _SearchScreenState extends State<SearchScreen> {
             _SearchBox(
                 controller: _controller,
                 searching: _searching,
+                words: _words,
+                onTyping: _onTyping,
+                onPickWord: _pickWord,
                 onSearch: _search),
             const SizedBox(height: 24),
             if (_error != null)
               EmptyState(title: 'Hmm', message: _error!)
+            else if (_pressSearch)
+              const Text('Press search to see products.',
+                  textAlign: TextAlign.center, style: AppText.label)
             else if (hits != null && hits.isEmpty)
               const EmptyState(
                 title: 'Nothing found',
@@ -130,18 +208,26 @@ class _SearchBox extends StatelessWidget {
   const _SearchBox(
       {required this.controller,
       required this.searching,
+      required this.words,
+      required this.onTyping,
+      required this.onPickWord,
       required this.onSearch});
 
   final TextEditingController controller;
   final bool searching;
+
+  /// Words that complete what was typed.
+  final List<String> words;
+  final ValueChanged<String> onTyping;
+  final ValueChanged<String> onPickWord;
   final VoidCallback onSearch;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        border: Border.all(color: AppColors.orangeSoft, width: 3),
+    return Material(
+      color: AppColors.white,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: AppColors.orangeSoft, width: 3),
         borderRadius: BorderRadius.circular(18),
       ),
       clipBehavior: Clip.antiAlias,
@@ -167,6 +253,8 @@ class _SearchBox extends StatelessWidget {
                   child: TextField(
                     controller: controller,
                     textInputAction: TextInputAction.search,
+                    autocorrect: false,
+                    onChanged: onTyping,
                     onSubmitted: (_) => onSearch(),
                     style: AppText.label.copyWith(fontSize: 18),
                     decoration: const InputDecoration(
@@ -193,6 +281,26 @@ class _SearchBox extends StatelessWidget {
               ],
             ),
           ),
+          for (final word in words)
+            InkWell(
+              onTap: () => onPickWord(word),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: const BoxDecoration(
+                    border: Border(top: BorderSide(color: AppColors.card))),
+                child: Row(
+                  children: [
+                    Expanded(
+                        child: Text(word,
+                            style: AppText.label.copyWith(fontSize: 16))),
+                    const Icon(Icons.north_west,
+                        size: 18, color: AppColors.orange),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );

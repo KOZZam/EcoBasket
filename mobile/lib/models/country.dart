@@ -14,6 +14,33 @@ class Country {
 
   static const austria = Country('AT', 'Austria', 'en:austria');
 
+  /// The languages to search product names in, English always included.
+  String get searchLanguages => switch (code) {
+        'AT' || 'DE' => 'de,en',
+        'CH' => 'de,fr,it,en',
+        'LU' => 'de,fr,en',
+        'BE' => 'nl,fr,en',
+        'CA' => 'en,fr',
+        'FR' => 'fr,en',
+        'IT' => 'it,en',
+        'ES' => 'es,en',
+        'PT' => 'pt,en',
+        'NL' => 'nl,en',
+        'PL' => 'pl,en',
+        'CZ' => 'cs,en',
+        'SK' => 'sk,en',
+        'HU' => 'hu,en',
+        'SI' => 'sl,en',
+        'HR' => 'hr,en',
+        'DK' => 'da,en',
+        'FI' => 'fi,sv,en',
+        'SE' => 'sv,en',
+        'NO' => 'nb,en',
+        'RO' => 'ro,en',
+        'UA' => 'uk,en',
+        _ => 'en',
+      };
+
   /// Countries with many products on Open Food Facts, Austria and its
   /// neighbours first.
   static const all = [

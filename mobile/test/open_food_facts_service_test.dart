@@ -100,7 +100,11 @@ void main() {
       }));
       final hits = await service.search(' hafermilch ');
       expect(sent.url.host, 'search.openfoodfacts.org');
-      expect(sent.url.queryParameters['q'], 'hafermilch');
+      expect(
+          sent.url.queryParameters['q'],
+          '(hafermilch OR hafermilch*) '
+          '(countries:"en:austria"^5 OR countries:*)');
+      expect(sent.url.queryParameters['langs'], 'de,en');
       expect(sent.headers['User-Agent'], ApiConfig.userAgent);
       expect(hits, hasLength(1));
       expect(hits.single.name, 'Hafermilch');

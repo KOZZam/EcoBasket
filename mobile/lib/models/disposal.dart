@@ -242,14 +242,20 @@ enum _Contents {
     'en:half-milk-and-half-cream',
     'en:compound-dairy-creams',
     'en:ready-to-feed-baby-milks',
-    'en:coconut-milks-and-creams',
+  };
+
+  /// Liquid milk products: always a coated carton, even when sold by weight.
+  static const _milks = {
+    'en:milks',
+    'en:soured-milks',
+    'en:buttermilks',
+    'en:kefir',
+    'en:fermented-milk-drinks',
   };
   static const _drinks = {
     'en:beverages',
-    'en:milks',
-    'en:soured-milks',
     'en:dairy-drinks',
-    'en:fermented-milk-drinks',
+    'en:coconut-milks-and-creams',
     'en:milk-substitutes',
     'en:plant-based-milk-alternatives',
   };
@@ -277,6 +283,7 @@ enum _Contents {
     // Dried coffee milk sits under evaporated milk, so dry comes first.
     if (product.categories.any(_dryDrinks.contains)) return maybeDry;
     if (product.categories.any(_cream.contains)) return liquid;
+    if (product.categories.any(_milks.contains)) return liquid;
     if (product.categories.any(_drinks.contains)) {
       if (product.categories.contains('en:teas') &&
           !product.categories.any(_liquidTea.contains)) {

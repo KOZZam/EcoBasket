@@ -346,6 +346,83 @@ void main() {
     }
   });
 
+  group('AC-3: milk, coconut milk and cappuccino by size', () {
+    const coconut = [
+      'en:plant-based-foods-and-beverages',
+      'en:plant-based-foods',
+      'en:fruit-based-foods-and-beverages',
+      'en:fruit-based-foods',
+      'en:fruits-and-vegetables-based-foods',
+      'en:coconuts-and-their-products',
+      'en:coconut-milks-and-creams',
+    ];
+    const cappuccino = [
+      'en:dairies',
+      ...drink,
+      'en:dairy-drinks',
+      'en:coffee-drinks',
+      'en:cappuccino',
+    ];
+    const buttermilk = [
+      'en:dairies',
+      'en:fermented-foods',
+      'en:fermented-milk-products',
+      'en:soured-milks',
+      'en:buttermilks',
+    ];
+    const kefir = [
+      'en:dairies',
+      ...drink,
+      'en:dairy-drinks',
+      'en:fermented-foods',
+      'en:fermented-milk-products',
+      'en:fermented-milk-drinks',
+      'en:soured-milks',
+      'en:kefir',
+    ];
+    const milkOnly = ['en:dairies', 'en:milks'];
+    const milkPowderWithMilks = [...milkPowder, 'en:milks'];
+
+    for (final (name, categories, quantity) in [
+      ('buttermilk, child name only', ['en:buttermilks'], null),
+      ('kefir, child name only', ['en:kefir'], null),
+      ('buttermilk 500 g', buttermilk, '500 g'),
+      ('kefir 500 g', kefir, '500 g'),
+      ('milk 1 kg', milkOnly, '1 kg'),
+      ('coconut milk 400 ml', coconut, '400 ml'),
+      ('coconut milk without a size', coconut, null),
+      ('cappuccino 250 ml', cappuccino, '250 ml'),
+    ]) {
+      testWidgets('$name: carton warning', (tester) async {
+        expectCarton(await pageText(
+            tester,
+            product([part(null, 'en:cardboard')],
+                categories: categories, quantity: quantity)));
+      });
+    }
+
+    for (final (name, categories, quantity) in [
+      ('coconut milk 150 g', coconut, '150 g'),
+      ('milk powder 500 g', milkPowderWithMilks, '500 g'),
+      (
+        'dried coffee milk',
+        ['en:dairies', 'en:evaporated-milks', 'en:dried-coffee-milks'],
+        '500 g'
+      ),
+      ('cappuccino 200 g', cappuccino, '200 g'),
+    ]) {
+      testWidgets('$name: tear test', (tester) async {
+        final text = await pageText(
+            tester,
+            product([part(null, 'en:cardboard')],
+                categories: categories, quantity: quantity));
+        expect(text, contains(tearTitle));
+        expect(text, isNot(contains(warning)));
+        expect(text, isNot(contains(paper)));
+      });
+    }
+  });
+
   group('AC-4: outer boxes, and cardboard the page can\'t judge', () {
     for (final (name, parts) in [
       (

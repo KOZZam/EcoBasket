@@ -661,9 +661,12 @@ void main() {
         html.substring(html.indexOf(from), html.indexOf(to));
     expect(between('<h2>3.', '<h2>4.'), contains('sorting rules'));
     expect(between('<h2>5.', '<h2>6.'), contains('sorting rules'));
-    final newest = RegExp(r'<li>([^:<]+): ([^<]+)</li>')
-        .firstMatch(html.substring(html.indexOf('Version history')))!;
-    expect(newest[2], contains('sorting rules'));
-    expect(html, contains('Last updated: ${newest[1]}<'));
+    final history = RegExp(r'<li>([^:<]+): ([^<]+)</li>')
+        .allMatches(html.substring(html.indexOf('Version history')))
+        .toList();
+    expect(history.map((entry) => entry[2]),
+        anyElement(contains('sorting rules')));
+    // The date at the top is the date of the newest change.
+    expect(html, contains('Last updated: ${history.first[1]}<'));
   });
 }

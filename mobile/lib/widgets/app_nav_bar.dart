@@ -3,13 +3,13 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/app_theme.dart';
 
-/// The places in the flat navigation bar (decision D7), left to right as in
-/// Figma "3. home screen-1".
+/// The places in the flat navigation bar (decision D7), left to right. Home
+/// is in the middle (plan W.9), unlike in Figma "3. home screen-1".
 enum NavTab {
-  carts('My carts', 'assets/icons/nav_carts.svg'),
   search('Search', 'assets/icons/nav_search.svg'),
   scan('Scan', 'assets/icons/nav_scan.svg'),
   home('Home', 'assets/icons/nav_home.svg'),
+  carts('My carts', 'assets/icons/nav_carts.svg'),
   settings('Settings', 'assets/icons/nav_profile.svg');
 
   const NavTab(this.label, this.icon);

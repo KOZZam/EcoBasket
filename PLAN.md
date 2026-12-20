@@ -50,7 +50,8 @@ Thought experiment: launch as a web app at a subdomain of acreative.at instead o
 - [x] **W.7 Install instructions:** a card on Home (phones, until "Not now") and "Use it like an app" in Settings, with the steps for this device: iPhone/iPad Safari or other browsers, Android, Chrome/Edge on a computer, Safari on a Mac (Add to Dock). One-tap Install button where Chrome or Edge offers it. Hidden once opened as an installed app, and in desktop Firefox. Covers the Home Screen hint of W.4.
   - Check: `flutter test` (install_test.dart), and the card and steps seen in the browser preview at phone size. Passed 20 Dec 2026. Still to see on a real iPhone and Android phone, including whether Android Chrome shows the one-tap button.
 
-- [ ] **W.8 Which bin in Austria:** the product page names the bin for each packaging part and warns about cartons that look like paper. The sorting guide opens from the product page and from Settings. Rules from oesterreich.gv.at and the city of Vienna, read 20 Dec 2026.
+- [x] **W.8 Which bin in Austria:** the product page names the bin for each packaging part and warns about cartons that look like paper. The sorting guide opens from the product page and from Settings. Rules from oesterreich.gv.at and the city of Vienna, read 20 Dec 2026. Live since 20 Dec 2026.
+- [x] **W.9 Home in the middle of the menu:** Search, Scan, Home, My carts, Settings. This differs from the Figma order.
 
 ## Phase 0: Prepare
 

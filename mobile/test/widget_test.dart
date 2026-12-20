@@ -28,9 +28,13 @@ void main() {
     useIPhoneScreen(tester);
     await tester.pumpWidget(EcoBasketApp(store: store));
     expect(find.text('Your foodprint'), findsOneWidget);
-    for (final place in ['My carts', 'Search', 'Scan', 'Home', 'Settings']) {
-      expect(find.byTooltip(place), findsOneWidget, reason: place);
-    }
+    // Left to right, with Home in the middle.
+    final places = ['Search', 'Scan', 'Home', 'My carts', 'Settings'];
+    final centers = [
+      for (final place in places) tester.getCenter(find.byTooltip(place)).dx
+    ];
+    expect(centers, [...centers]..sort());
+    expect(centers[2], closeTo(393 / 2, 1));
     expect(find.textContaining('Log'), findsNothing);
     expect(find.textContaining('CO₂'), findsNothing);
   });

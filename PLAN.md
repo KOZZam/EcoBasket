@@ -213,7 +213,9 @@ Not needed: D4 dropped the Flask server, so these tasks will not be done. The ol
 - [x] **A.1 Sign-in and sync in the app.** Settings › Your account, "Sign in to keep your figures" on Home, sign-in screen with an emailed code, sync of basket, saved carts, scan history and country, Sign out, Delete my account. Database layout and row level security in `supabase/schema.sql`. Without Supabase settings in the build the app works as before.
   - Check: `flutter test` (account_test.dart with a fake server). Passed 18 Dec 2026. Not yet tried against a real Supabase project (A.2).
 - [ ] **A.2 Set up the Supabase project (You, with help):** follow `docs/accounts-setup.md`: project in Frankfurt, run the schema, email template with the code, own SMTP sender, sign the DPA, add the URL and publishable key to GitHub.
-- [ ] **A.3 Test on the iPhone:** sign up, sign in on a second device, delete a cart on one and see it go on the other, Delete my account.
+  - Note 20 Dec 2026: project, schema, grants, branded templates and Gmail sender done and working. Still open: sign the DPA, set the Site URL, add the two GitHub variables.
+- [x] **A.3 Test on the iPhone:** sign up, sign in on a second device, delete a cart on one and see it go on the other, Delete my account.
+  - Check: tested on iPhone and laptop against the real Supabase project, all steps passed. 20 Dec 2026.
 - [ ] **A.4 Privacy policy:** updated 18 Dec 2026 for accounts (Supabase, Frankfurt, SCCs, Gmail as sender). Ask the adviser to check it before accounts go live.
 
 ## Later, not in version 1

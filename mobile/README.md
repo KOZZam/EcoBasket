@@ -1,7 +1,9 @@
 # EcoBasket app
 
-The Flutter app. Setup, running and tests are described in the
-[main README](../README.md); the launch plan is in [PLAN.md](../PLAN.md).
+The Flutter app. The [main README](../README.md) describes how to run, test, and
+publish it. [PLAN.md](../PLAN.md) holds the decisions and task status.
 
-The app talks only to Open Food Facts (see `lib/config/api_config.dart`) and
-keeps everything else on the phone (`lib/services/basket_store.dart`).
+The app gets product data from Open Food Facts (`lib/config/api_config.dart`)
+and stores the basket on the device (`lib/services/basket_store.dart`). When
+someone signs in, `lib/services/account_service.dart` keeps a copy in their
+account.

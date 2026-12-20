@@ -1,67 +1,101 @@
 # EcoBasket
 
-An iPhone app by A. Creative. Scan a food barcode, see the product's
-Green-Score (A+ to F, from Open Food Facts) and contents, and keep a basket.
-No account needed: everything stays on the phone.
+A web app by A. Creative, live at <https://ecobasket.acreative.at>. Scan a food
+barcode, see the product's Green-Score (A+ to F, from Open Food Facts) and
+contents, and keep a basket. You don't need an account. If you sign in, your
+baskets and figures are kept and appear on all your devices.
 
-The launch plan, decisions and task status are in [PLAN.md](PLAN.md).
+[PLAN.md](PLAN.md) holds the decisions and the status of each task. EcoBasket is
+web only for now. The App Store tasks in the plan are on hold (decision W.5).
 
 ## How it works
 
 - The app looks products up directly in the
   [Open Food Facts API v3](https://openfoodfacts.github.io/openfoodfacts-server/api).
-  There is no EcoBasket server (decision D4).
-- The basket, saved carts and scan history are stored on the phone with
-  `shared_preferences`.
+  EcoBasket has no server of its own for product data (decision D4).
+- The browser stores the basket, saved carts, and scan history on the device,
+  through `shared_preferences`.
+- Accounts are optional (decision D8). You sign in with a code sent by email,
+  without a password. When you are signed in, Supabase (Frankfurt) keeps a copy
+  of the basket, saved carts, scan history, and country.
+- GoatCounter counts visits to the live site without cookies.
 - Product data comes from Open Food Facts under the Open Database License
-  (ODbL). The app credits it wherever the data appears.
+  (ODbL). The app credits it.
 
 ## Run the app
 
-Needs Flutter 3.38 or later and, for iOS, a full Xcode install.
+You need Flutter 3.38 or later and Chrome.
 
 ```bash
 cd mobile
 flutter pub get
-flutter run
+flutter run -d chrome
 ```
 
-Debug builds use the Open Food Facts staging site; release builds use
-production. To use production while developing:
+Debug builds look products up on the Open Food Facts staging site. Release
+builds use production. Product search always uses production. To use production
+for everything while you develop, run:
 
 ```bash
-flutter run --dart-define=OFF_ENV=prod
+flutter run -d chrome --dart-define=OFF_ENV=prod
 ```
+
+A build without the Supabase settings has no account option. To turn accounts
+on, pass both values:
+
+```bash
+flutter run -d chrome \
+	--dart-define=SUPABASE_URL=https://YOUR-PROJECT.supabase.co \
+	--dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR-KEY
+```
+
+The publishable key is public by design. Never use a secret key
+(`sb_secret_` or `service_role`) in the app.
+[docs/accounts-setup.md](docs/accounts-setup.md) describes how to set up the
+Supabase project.
 
 ## Tests
 
 ```bash
 cd mobile
+flutter analyze
 flutter test
 ```
 
 The tests use saved Open Food Facts responses in `mobile/test/fixtures/`, so
-they run offline. To check the three test barcodes against the real site:
+they run offline. To check the three test barcodes against the real site, run:
 
 ```bash
 flutter test test/live_lookup_test.dart --dart-define=LIVE=true
 ```
 
+## Publish
+
+A push to `project-cleanup` or `main` that changes `mobile/` publishes the live
+site. The workflow in `.github/workflows/pages.yml` runs the tests, builds the
+web app, and deploys it to GitHub Pages. It reads the Supabase values from the
+repository variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
+
 ## Project layout
 
 ```
 mobile/                  Flutter app
-  lib/config/            Open Food Facts address, User-Agent, timeout
-  lib/models/            Product, Green-Score, basket and saved carts
-  lib/services/          Open Food Facts lookup, on-phone storage, links
-  lib/screens/           Home, scanner, product, basket, carts, history, settings
+  lib/config/            Open Food Facts and account settings
+  lib/models/            Product, Green-Score, basket, saved carts, countries
+  lib/services/          Open Food Facts lookup, storage, accounts, location, install
+  lib/screens/           Home, scanner, search, product, basket, carts, history, settings, sign-in
   lib/widgets/           Shared parts such as the score badge
+  assets/                Fonts, icons, artwork, country borders
   test/                  Unit and widget tests
-PLAN.md                  Plan to App Store launch
+  third_party/           Patched copy of mobile_scanner
+  web/                   Web page, icons, privacy policy, Impressum
+supabase/                Database tables, access rules, email templates
+docs/                    Account setup guide and legal drafts
+PLAN.md                  Decisions and task status
 ```
 
-The Flask server (`app/`, `database/`, `migrations/`, `run.py`,
-`requirements.txt`) is no longer used by the app and is kept only until it is
+The app no longer uses the Flask server (`app/`, `database/`, `migrations/`,
+`run.py`, `requirements.txt`). Its files stay in the repo until they are
 removed.
 
 ## Contact

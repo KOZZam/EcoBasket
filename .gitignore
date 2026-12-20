@@ -68,3 +68,7 @@ design/
 
 # Notes for Anastasiia only (A. Creative Impressum draft, adviser briefing).
 private/
+
+
+# Working files of factory runs. Kept local only.
+.factory/

@@ -14,6 +14,7 @@ import '../widgets/basket_counter.dart';
 import '../widgets/green_score_badge.dart';
 import '../widgets/product_image.dart';
 import '../widgets/product_tile.dart';
+import '../widgets/sorting_guide.dart';
 import 'added_to_basket_screen.dart';
 import 'scanner_screen.dart';
 
@@ -132,6 +133,7 @@ class ProductDetailScreen extends StatelessWidget {
                 ],
               ),
             ),
+            DisposalSection(product),
             if (facts.benefits.isNotEmpty || facts.concerns.isNotEmpty) ...[
               const SizedBox(height: 20),
               IntrinsicHeight(

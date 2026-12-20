@@ -18,6 +18,14 @@ class Links {
   static String addProduct(String barcode) =>
       '$openFoodFacts/cgi/product.pl?type=add&code=${Uri.encodeComponent(barcode)}';
 
+  /// The official sorting rules behind Disposal (read 20 Dec 2026). The first
+  /// links to the pages for metal, glass, and paper. Only Vienna names coffee
+  /// cups and the tear test.
+  static const sortingRulesAustria =
+      'https://www.oesterreich.gv.at/de/themen/bauen_und_wohnen/abfall/verpackungen';
+  static const sortingRulesVienna =
+      'https://www.wien.gv.at/umwelt/plastikflaschen-verpackung-muelltrennung';
+
   /// The website of A. Creative, who made EcoBasket.
   static const creator = 'https://www.acreative.at';
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/country.dart';
+import '../models/disposal.dart';
 import '../services/account_service.dart';
 import '../services/basket_store.dart';
 import '../services/find_country.dart';
@@ -10,6 +11,8 @@ import '../services/install_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/basket_counter.dart';
 import '../widgets/install_hint.dart';
+import '../widgets/sorting_guide.dart';
+import '../widgets/text_link.dart';
 import 'sign_in_screen.dart';
 
 /// Settings, support, the optional account and data (Figma 10).
@@ -70,11 +73,11 @@ class ProfileScreen extends StatelessWidget {
               'Reach out to us with any issues, requests or suggestions via:',
               style: AppText.label,
             ),
-            _Link(
+            TextLink(
               text: Links.supportEmail,
               onTap: () => openLink(context, Links.supportMail()),
             ),
-            _Link(
+            TextLink(
               text: 'Made by A.',
               onTap: () => openLink(context, Links.creator),
             ),
@@ -87,11 +90,11 @@ class ProfileScreen extends StatelessWidget {
               'water, are not rated.',
               style: AppText.label,
             ),
-            _Link(
+            TextLink(
               text: 'How the Green-Score works',
               onTap: () => openLink(context, Links.greenScoreInfo),
             ),
-            _Link(
+            TextLink(
               text: 'Product data: Open Food Facts (ODbL)',
               onTap: () => openLink(context, Links.openFoodFacts),
             ),
@@ -105,10 +108,24 @@ class ProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const _CountryPicker(),
-            _Link(
+            TextLink(
               text: 'Use my location',
               onTap: () => useMyLocation(context),
             ),
+            if (Disposal.hasRulesFor(context.watch<BasketStore>().country)) ...[
+              const SizedBox(height: 28),
+              const Text('Sorting packaging', style: AppText.section),
+              const SizedBox(height: 10),
+              const Text(
+                'Which bin empty packaging goes in, and what looks like paper '
+                'but isn\'t.',
+                style: AppText.label,
+              ),
+              TextLink(
+                text: 'Open the sorting guide',
+                onTap: () => showSortingGuide(context),
+              ),
+            ],
             const _AccountSection(),
             const _InstallSection(),
             const SizedBox(height: 28),
@@ -138,45 +155,16 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 28),
             const Text('Legal', style: AppText.section),
             const SizedBox(height: 4),
-            _Link(
+            TextLink(
               text: 'Privacy policy',
               onTap: () =>
                   openLink(context, Links.privacyPolicy(), sameTab: true),
             ),
-            _Link(
+            TextLink(
               text: 'Impressum',
               onTap: () => openLink(context, Links.impressum(), sameTab: true),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Link extends StatelessWidget {
-  const _Link({required this.text, required this.onTap});
-
-  final String text;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      link: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(
-            text,
-            style: AppText.label.copyWith(
-              fontWeight: FontWeight.w600,
-              decoration: TextDecoration.underline,
-              decorationColor: AppColors.lime,
-              decorationThickness: 2,
-            ),
-          ),
         ),
       ),
     );
@@ -331,9 +319,9 @@ class _AccountSection extends StatelessWidget {
                     : AppColors.muted),
           ),
           if (account.status == SyncStatus.failed)
-            _Link(text: 'Try again', onTap: account.retry),
-          _Link(text: 'Sign out', onTap: () => _signOut(context, account)),
-          _Link(
+            TextLink(text: 'Try again', onTap: account.retry),
+          TextLink(text: 'Sign out', onTap: () => _signOut(context, account)),
+          TextLink(
               text: 'Delete my account',
               onTap: () => _delete(context, account)),
         ],
@@ -371,7 +359,7 @@ class _InstallSection extends StatelessWidget {
             ),
           ),
         ] else
-          _Link(text: texts.title, onTap: () => showInstallSteps(context)),
+          TextLink(text: texts.title, onTap: () => showInstallSteps(context)),
       ],
     );
   }

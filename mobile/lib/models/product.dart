@@ -1,4 +1,5 @@
 import 'green_score.dart';
+import 'packaging_part.dart';
 
 /// A food product, as read from Open Food Facts.
 ///
@@ -22,6 +23,10 @@ class Product {
   final List<String> labels;
   final List<String> packaging;
   final List<String> categories;
+
+  /// The parts of the packaging. Empty when Open Food Facts lists none, and
+  /// for products saved before the app asked for them.
+  final List<PackagingPart> packagingParts;
 
   /// Allergen tags such as "en:milk".
   final List<String> allergens;
@@ -60,6 +65,7 @@ class Product {
     this.nutriScore,
     this.labels = const [],
     this.packaging = const [],
+    this.packagingParts = const [],
     this.categories = const [],
     this.allergens = const [],
     this.origins,
@@ -116,6 +122,7 @@ class Product {
         'nutriscore_grade',
         'labels_tags',
         'packaging_tags',
+        'packagings',
         'categories_tags',
         'allergens_tags',
         'origins',
@@ -148,6 +155,7 @@ class Product {
       nutriScore: _nutriScore(off['nutriscore_grade']),
       labels: _tags(off['labels_tags']),
       packaging: _tags(off['packaging_tags']),
+      packagingParts: PackagingPart.listFrom(off['packagings']),
       categories: _tags(off['categories_tags']),
       allergens: _tags(off['allergens_tags']),
       origins: _text(off['origins']),
@@ -169,6 +177,7 @@ class Product {
         'nutri_score': nutriScore,
         'labels': labels,
         'packaging': packaging,
+        'packaging_parts': [for (final p in packagingParts) p.toJson()],
         'categories': categories,
         'allergens': allergens,
         'origins': origins,
@@ -188,6 +197,7 @@ class Product {
         nutriScore: json['nutri_score'] as String?,
         labels: _tags(json['labels']),
         packaging: _tags(json['packaging']),
+        packagingParts: PackagingPart.listFrom(json['packaging_parts']),
         categories: _tags(json['categories']),
         allergens: _tags(json['allergens']),
         origins: json['origins'] as String?,

@@ -2,7 +2,8 @@
 
 A web app by A. Creative, live at <https://ecobasket.acreative.at>. Scan a food
 barcode, see the product's Green-Score (A+ to F, from Open Food Facts) and
-contents, and keep a basket. You don't need an account. If you sign in, your
+contents, and keep a basket. In Austria, the product page also says which bin
+the packaging goes in. You don't need an account. If you sign in, your
 baskets and figures are kept and appear on all your devices.
 
 [PLAN.md](PLAN.md) holds the decisions and the status of each task. EcoBasket is

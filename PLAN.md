@@ -45,6 +45,8 @@ Thought experiment: launch as a web app at a subdomain of acreative.at instead o
   - 16 December 2026: Poppins and Chewy are bundled (3.1), and the ZXing script is served from `web/vendor/zxing` (version 0.19.1, MIT, checked against npm's published hash). Still open: Impressum, privacy policy for a website, Home Screen hint. The build can still fetch a fallback font from fonts.gstatic.com for characters our fonts lack.
 - [x] **W.5 Decide: web first, App Store, or both (You).**
   - 16 December 2026: web only for now. The App Store tasks below (0.2, 0.6, 0.7, 5.1–5.4, 5.6, 5.8, 6.x) are on hold and not needed for the web version.
+- [x] **W.6 Count visitors** with GoatCounter (no cookies, no IP addresses kept), dashboard at https://ecobasket.goatcounter.com. Privacy policy updated 20 Dec 2026.
+  - Check: the script loads on the built site and skips localhost. Passed 20 Dec 2026.
 
 ## Phase 0: Prepare
 

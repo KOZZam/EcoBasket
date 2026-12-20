@@ -271,6 +271,68 @@ void main() {
       ),
       ('90087011', ['en:beverages'], [part('en:brick', 'en:cardboard')]),
       ('a cream', ['en:dairies', 'en:creams'], [part(null, 'en:cardboard')]),
+      for (final (name, categories) in [
+        (
+          'coffee milk',
+          ['en:dairies', 'en:evaporated-milks', 'en:coffee-milks']
+        ),
+        ('coffee milk, child name only', ['en:coffee-milks']),
+        ('evaporated milk', ['en:dairies', 'en:evaporated-milks']),
+        ('condensed milk', ['en:dairies', 'en:condensed-milks']),
+        (
+          'soured milk',
+          [
+            'en:dairies',
+            'en:fermented-foods',
+            'en:fermented-milk-products',
+            'en:soured-milks'
+          ]
+        ),
+        (
+          'buttermilk',
+          [
+            'en:dairies',
+            'en:fermented-foods',
+            'en:fermented-milk-products',
+            'en:soured-milks',
+            'en:buttermilks'
+          ]
+        ),
+        (
+          'half milk and half cream',
+          ['en:dairies', 'en:half-milk-and-half-cream']
+        ),
+        (
+          'UHT compound dairy cream',
+          ['en:dairies', 'en:compound-dairy-creams']
+        ),
+        (
+          'ready-to-feed baby milk',
+          [
+            'en:baby-foods',
+            'en:infant-formulas',
+            'en:baby-milks',
+            'en:ready-to-feed-baby-milks'
+          ]
+        ),
+        (
+          'ready-to-feed baby milk, child name only',
+          ['en:ready-to-feed-baby-milks']
+        ),
+        (
+          'coconut milk',
+          [
+            'en:plant-based-foods-and-beverages',
+            'en:plant-based-foods',
+            'en:fruit-based-foods-and-beverages',
+            'en:fruit-based-foods',
+            'en:fruits-and-vegetables-based-foods',
+            'en:coconuts-and-their-products',
+            'en:coconut-milks-and-creams'
+          ]
+        ),
+      ])
+        (name, categories, [part(null, 'en:cardboard')]),
       (
         'iced tea that also has a tea category',
         icedTeaWithTea,
@@ -328,6 +390,17 @@ void main() {
       ('drink capsules', coffeeCapsules, '10 capsules'),
       ('a drink powder', milkPowder, null),
       ('a broth', ['en:broths'], null),
+      (
+        'dried coffee milk',
+        [
+          'en:dairies',
+          'en:evaporated-milks',
+          'en:coffee-milks',
+          'en:dried-coffee-milks'
+        ],
+        null
+      ),
+      ('dried coffee milk, child name only', ['en:dried-coffee-milks'], null),
       ('another drink sold by weight', instantChicory, '100 g'),
       ('a product without a category', <String>[], '1 l'),
     ]) {

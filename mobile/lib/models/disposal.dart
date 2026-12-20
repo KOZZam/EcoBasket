@@ -233,12 +233,21 @@ enum _Contents {
   maybeDry,
   other;
 
-  static const _cream = {'en:creams', 'en:plant-based-creams'};
+  static const _cream = {
+    'en:creams',
+    'en:plant-based-creams',
+    'en:evaporated-milks',
+    'en:coffee-milks',
+    'en:condensed-milks',
+    'en:half-milk-and-half-cream',
+    'en:compound-dairy-creams',
+    'en:ready-to-feed-baby-milks',
+    'en:coconut-milks-and-creams',
+  };
   static const _drinks = {
     'en:beverages',
     'en:milks',
-    'en:buttermilks',
-    'en:kefir',
+    'en:soured-milks',
     'en:dairy-drinks',
     'en:fermented-milk-drinks',
     'en:milk-substitutes',
@@ -246,7 +255,11 @@ enum _Contents {
   };
 
   /// Dry, although Open Food Facts lists most of them under drinks.
-  static const _dryDrinks = {'en:capsules', 'en:dehydrated-beverages'};
+  static const _dryDrinks = {
+    'en:capsules',
+    'en:dehydrated-beverages',
+    'en:dried-coffee-milks',
+  };
 
   /// Iced tea and other ready-to-drink tea. Some also have "en:teas".
   static const _liquidTea = {
@@ -261,8 +274,9 @@ enum _Contents {
   static _Contents of(Product product) {
     // Without categories, it can be a drink.
     if (product.categories.isEmpty) return maybeDry;
-    if (product.categories.any(_cream.contains)) return liquid;
+    // Dried coffee milk sits under evaporated milk, so dry comes first.
     if (product.categories.any(_dryDrinks.contains)) return maybeDry;
+    if (product.categories.any(_cream.contains)) return liquid;
     if (product.categories.any(_drinks.contains)) {
       if (product.categories.contains('en:teas') &&
           !product.categories.any(_liquidTea.contains)) {

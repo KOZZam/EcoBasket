@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../services/links.dart';
@@ -51,46 +53,83 @@ class ResponsiveFrame extends StatelessWidget {
 
     return Material(
       color: AppColors.navy,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 24),
-        child: Column(
-          children: [
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  if (width >= sidePanelFrom) ...[
-                    const SizedBox(width: 360, child: _Introduction()),
-                    const SizedBox(width: 72),
+      child: CustomPaint(
+        painter: const _StarrySky(),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 24),
+          child: Column(
+            children: [
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (width >= sidePanelFrom) ...[
+                      const SizedBox(width: 360, child: _Introduction()),
+                      const SizedBox(width: 72),
+                    ],
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.camera,
+                        border:
+                            Border.all(color: AppColors.phoneEdge, width: 1.5),
+                        borderRadius: BorderRadius.circular(36 + bezel),
+                        boxShadow: const [
+                          BoxShadow(
+                              color: AppColors.camera,
+                              blurRadius: 40,
+                              offset: Offset(0, 12)),
+                        ],
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(bezel - 1.5),
+                        child: framed,
+                      ),
+                    ),
                   ],
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: AppColors.camera,
-                      border:
-                          Border.all(color: AppColors.phoneEdge, width: 1.5),
-                      borderRadius: BorderRadius.circular(36 + bezel),
-                      boxShadow: const [
-                        BoxShadow(
-                            color: AppColors.camera,
-                            blurRadius: 40,
-                            offset: Offset(0, 12)),
-                      ],
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(bezel - 1.5),
-                      child: framed,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-            const _Footer(),
-          ],
+              const _Footer(),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// The night sky of the app's Home screen (Figma 3) across the whole
+/// window: small white stars in the same three sizes. The window is cut
+/// into squares that each get their own stars, so resizing the window
+/// adds or removes stars at the edges but never moves the others.
+class _StarrySky extends CustomPainter {
+  const _StarrySky();
+
+  static const _tile = 180.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    for (var x = 0; x * _tile < size.width; x++) {
+      for (var y = 0; y * _tile < size.height; y++) {
+        final random = Random(x * 7919 + y * 104729 + 17);
+        final stars = 5 + random.nextInt(4);
+        for (var i = 0; i < stars; i++) {
+          final centre = Offset((x + random.nextDouble()) * _tile,
+              (y + random.nextDouble()) * _tile);
+          // Mostly tiny stars, some medium and a few big, as in Figma.
+          final pick = random.nextDouble();
+          final radius = pick < 0.6 ? 0.6 : (pick < 0.88 ? 1.5 : 2.5);
+          paint.color = AppColors.white
+              .withValues(alpha: 0.55 + random.nextDouble() * 0.45);
+          canvas.drawCircle(centre, radius, paint);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StarrySky oldDelegate) => false;
 }
 
 class _Introduction extends StatelessWidget {

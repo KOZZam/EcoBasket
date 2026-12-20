@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/country.dart';
 import '../models/disposal.dart';
+import '../services/account_backend.dart';
 import '../services/account_service.dart';
 import '../services/basket_store.dart';
 import '../services/find_country.dart';
@@ -246,18 +247,27 @@ class _AccountSection extends StatelessWidget {
       ));
 
   Future<void> _signOut(BuildContext context, AccountService account) async {
-    final unsaved = account.status == SyncStatus.failed;
     if (!await _confirm(context,
         title: 'Sign out?',
-        message: unsaved
-            ? 'Some changes couldn\'t be saved to your account yet and will '
-                'be lost. Your data is removed from this phone.'
-            : 'Your data stays in your account and is removed from this '
-                'phone. Sign in again to get it back.',
+        message: 'Your data stays in your account and is removed from this '
+            'phone. Sign in again to get it back.',
         action: 'Sign out')) {
       return;
     }
-    await account.signOut();
+    try {
+      await account.signOut();
+    } on UnsavedChanges {
+      if (!context.mounted ||
+          !await _confirm(context,
+              title: 'Some changes aren\'t saved',
+              message: 'They couldn\'t be saved to your account. Check your '
+                  'connection and try again. If you sign out now, they will '
+                  'be lost.',
+              action: 'Sign out anyway')) {
+        return;
+      }
+      await account.signOut(discardUnsaved: true);
+    }
     if (context.mounted) _say(context, 'Signed out.');
   }
 

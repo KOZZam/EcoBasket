@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -8,6 +10,12 @@ import 'basket_store.dart';
 /// Accounts with Supabase: sign-in by emailed code, data in the tables of
 /// supabase/schema.sql. Row level security keeps each person to their rows.
 class SupabaseBackend implements AccountBackend {
+  /// People sign in with a code only. Without this, a link made by a stranger
+  /// could sign them in to the stranger's account, and the app would save
+  /// their basket and history there.
+  static const authOptions =
+      FlutterAuthClientOptions(detectSessionInUri: false);
+
   SupabaseClient get _client => Supabase.instance.client;
   GoTrueClient get _auth => _client.auth;
 
@@ -28,13 +36,25 @@ class SupabaseBackend implements AccountBackend {
   Future<void> verifyCode(String email, String code) => _guard(
       () => _auth.verifyOTP(email: email, token: code, type: OtpType.email));
 
+  /// Supabase removes the session from this device first and then tells the
+  /// server. Without a connection only the second part fails, and the person
+  /// is signed out here all the same.
   @override
-  Future<void> signOut() => _auth.signOut(scope: SignOutScope.local);
+  Future<void> signOut() async {
+    try {
+      await _auth
+          .signOut(scope: SignOutScope.local)
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {
+      if (_auth.currentSession != null) rethrow;
+      debugPrint('The server was not told about the sign-out: $e');
+    }
+  }
 
   @override
   Future<void> deleteAccount() async {
     await _client.rpc<void>('delete_my_account');
-    await _auth.signOut(scope: SignOutScope.local);
+    await signOut();
   }
 
   @override

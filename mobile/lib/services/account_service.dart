@@ -23,6 +23,13 @@ class AccountService extends ChangeNotifier {
   Future<void>? _pushing;
   bool _listening = false;
 
+  /// Counts up when someone signs out, so work that was still running for them
+  /// leaves this device alone.
+  int _session = 0;
+
+  /// The account's data being put on this device.
+  Future<void>? _applying;
+
   /// Cart ids the account has, as far as this device knows.
   Set<String> _known = {};
 
@@ -56,25 +63,59 @@ class AccountService extends ChangeNotifier {
     await _syncAfterSignIn();
   }
 
+  /// How long signing out waits for the last changes to be saved.
+  static const _saveTimeout = Duration(seconds: 10);
+
   /// Signs out and removes the account's data from this device, so the
   /// next person using it doesn't see it. It stays in the account.
-  Future<void> signOut() async {
-    await _flush();
+  ///
+  /// Throws [UnsavedChanges], still signed in and with everything in place,
+  /// when this device has changes that couldn't be saved. With
+  /// [discardUnsaved] those are lost.
+  Future<void> signOut({bool discardUnsaved = false}) async {
+    if (!discardUnsaved) {
+      await _saveEverything().timeout(_saveTimeout, onTimeout: () {});
+      if (_store.hasUnsavedChanges) throw const UnsavedChanges();
+    }
+    _pushTimer?.cancel();
     _stopListening();
     await _backend!.signOut();
-    await _store.clearAll();
+    await _leaveDevice();
+  }
+
+  /// Sends what the account doesn't have yet, also after a failed save.
+  Future<void> _saveEverything() async {
+    await _flush();
+    if (_store.hasUnsavedChanges && _listening) await _push();
+  }
+
+  /// Empties this device after its person has signed out.
+  Future<void> _leaveDevice() async {
+    _session++;
+    // If that failed, there is nothing to wait for.
+    await _applying?.catchError((_) {});
+    await _store.clearAll(forgetAccount: true);
+    _known = {};
     _status = SyncStatus.idle;
     notifyListeners();
   }
 
   /// Deletes the account with everything in it, and this device's data.
   Future<void> deleteAccount() async {
+    final wasListening = _listening;
     _stopListening();
     _pushTimer?.cancel();
-    await _backend!.deleteAccount();
-    await _store.clearAll();
-    _status = SyncStatus.idle;
-    notifyListeners();
+    try {
+      await _backend!.deleteAccount();
+    } catch (_) {
+      // The account is still there, so keep saving to it.
+      if (wasListening) {
+        _startListening();
+        _onStoreChanged();
+      }
+      rethrow;
+    }
+    await _leaveDevice();
   }
 
   /// Tries again after a failed sync.
@@ -82,14 +123,25 @@ class AccountService extends ChangeNotifier {
 
   Future<void> _syncAfterSignIn() async {
     final backend = _backend!;
+    final session = _session;
     _setStatus(SyncStatus.syncing);
     try {
+      // A session can end by itself and leave the last person's data here.
+      final email = backend.currentEmail!;
+      if (_store.owner != null && _store.owner != email) {
+        await _store.clearAll(forgetAccount: true);
+      }
+      if (session != _session) return;
+      await _store.setOwner(email);
       final remote = await backend.pull();
+      if (session != _session) return;
       _known = {for (final c in remote.savedCarts) c.id};
-      await _store.applyRemote(remote);
+      await (_applying = _store.applyRemote(remote));
+      if (session != _session) return;
       _startListening();
       await _push();
     } catch (e) {
+      if (session != _session) return;
       debugPrint('Account sync failed: $e');
       _setStatus(SyncStatus.failed);
     }
@@ -127,6 +179,7 @@ class AccountService extends ChangeNotifier {
     while (_pushing != null) {
       await _pushing;
     }
+    final session = _session;
     final done = Completer<void>();
     _pushing = done.future;
     try {
@@ -143,10 +196,12 @@ class AccountService extends ChangeNotifier {
         for (final id in _known)
           if (!ids.contains(id)) id
       ]);
+      if (session != _session) return;
       _known = ids;
-      await _store.setSyncedCartIds(ids);
+      await _store.markSaved(ids, data.changedAt);
       _setStatus(SyncStatus.synced);
     } catch (e) {
+      if (session != _session) return;
       debugPrint('Saving to the account failed: $e');
       _setStatus(SyncStatus.failed);
     } finally {

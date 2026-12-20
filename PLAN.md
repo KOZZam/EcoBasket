@@ -52,7 +52,8 @@ Thought experiment: launch as a web app at a subdomain of acreative.at instead o
 
 - [x] **W.8 Which bin in Austria:** the product page names the bin for each packaging part and warns about cartons that look like paper. The sorting guide opens from the product page and from Settings. Rules from oesterreich.gv.at and the city of Vienna, read 20 Dec 2026. Live since 20 Dec 2026.
 - [x] **W.9 Home in the middle of the menu:** Search, Scan, Home, My carts, Settings. This differs from the Figma order.
-- [ ] **W.10 Search while typing:** food words from a list in the app complete the typing at once, and products appear after a half-second pause. Unfinished words and German names are found, and products from the chosen country come first. Typing uses at most 6 of the 10 searches a minute that Open Food Facts allows.
+- [x] **W.10 Search while typing:** food words from a list in the app complete the typing at once, and products appear after a half-second pause. Unfinished words and German names are found, and products from the chosen country come first. Typing uses at most 6 of the 10 searches a minute that Open Food Facts allows. Live since 20 Dec 2026.
+- [ ] **W.11 Safer accounts:** people sign in with a code only, never through a link. Signing out keeps unsaved changes unless the person chooses to lose them, works without a connection, and leaves nothing for the next person.
 
 ## Phase 0: Prepare
 

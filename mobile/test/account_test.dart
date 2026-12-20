@@ -7,6 +7,7 @@ import 'package:ecobasket/models/product.dart';
 import 'package:ecobasket/services/account_backend.dart';
 import 'package:ecobasket/services/account_service.dart';
 import 'package:ecobasket/services/basket_store.dart';
+import 'package:ecobasket/services/supabase_backend.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -206,6 +207,159 @@ void main() {
     expect(account.status, SyncStatus.synced);
   });
 
+  test('a link cannot sign anyone in', () {
+    expect(SupabaseBackend.authOptions.detectSessionInUri, isFalse);
+  });
+
+  group('signing out', () {
+    late BasketStore store;
+    late _FlakyBackend backend;
+    late AccountService account;
+
+    setUp(() async {
+      store = await freshStore();
+      backend = _FlakyBackend()..failing = false;
+      account = AccountService(store, backend);
+      await account.verifyCode('a@example.com', '123456');
+    });
+
+    test('keeps everything when the last changes cannot be saved', () async {
+      backend.failing = true;
+      await store.add(apple);
+      await store.saveCart();
+      await expectLater(account.signOut(), throwsA(isA<UnsavedChanges>()));
+      expect(account.signedIn, isTrue);
+      expect(store.savedCarts, hasLength(1));
+
+      // Still saving: once the connection is back, nothing is lost.
+      backend.failing = false;
+      await account.signOut();
+      expect(backend.carts, hasLength(1));
+      expect(store.savedCarts, isEmpty);
+    });
+
+    test('can discard the changes', () async {
+      backend.failing = true;
+      await store.add(apple);
+      await account.signOut(discardUnsaved: true);
+      expect(account.signedIn, isFalse);
+      expect(store.basket, isEmpty);
+      expect(store.owner, isNull);
+    });
+
+    test('works without a connection when everything is saved', () async {
+      await store.add(apple);
+      await pumpEventQueue();
+      backend.failing = true;
+      await account.signOut();
+      expect(store.basket, isEmpty);
+    });
+
+    testWidgets('does not wait forever for a save that hangs', (tester) async {
+      backend.hang = true;
+      await store.add(apple);
+      await tester.pump(const Duration(seconds: 1));
+      Object? error;
+      unawaited(account.signOut().catchError((Object e) {
+        error = e;
+      }));
+      await tester.pump(const Duration(seconds: 11));
+      expect(error, isA<UnsavedChanges>());
+      expect(store.basket, hasLength(1));
+    });
+
+    test('during the first load leaves nothing behind', () async {
+      backend.state = CloudData(
+          basket: const [BasketItem(product: apple)],
+          changedAt: DateTime(2030));
+      backend.slowPull = Completer();
+      final reopened = AccountService(store, backend);
+      unawaited(reopened.start());
+      await pumpEventQueue();
+      await reopened.signOut();
+      backend.slowPull!.complete();
+      await pumpEventQueue();
+      expect(store.basket, isEmpty);
+      expect(store.owner, isNull);
+    });
+  });
+
+  test('the next person does not get the data of a session that just ended',
+      () async {
+    final store = await freshStore();
+    await AccountService(store, FakeBackend())
+        .verifyCode('anne@example.com', '123456');
+    await store.add(apple);
+
+    final bens = FakeBackend()
+      ..state = CloudData(
+          basket: const [BasketItem(product: pear)],
+          changedAt: DateTime.utc(2026, 12, 1));
+    await AccountService(store, bens).verifyCode('ben@example.com', '123456');
+    expect(bens.state.basket.single.product.name, 'Pear');
+    expect(store.basket.single.product.name, 'Pear');
+  });
+
+  test('the same person keeps unsaved changes when signing in again', () async {
+    final store = await freshStore();
+    final backend = FakeBackend();
+    await AccountService(store, backend).verifyCode('a@example.com', '123456');
+    backend.email = null;
+    await store.add(apple);
+    await AccountService(store, backend).verifyCode('a@example.com', '123456');
+    expect(backend.state.basket.single.product.name, 'Apple');
+  });
+
+  test('a failed "Delete my account" keeps saving', () async {
+    final store = await freshStore();
+    final backend = _FlakyBackend()..failing = false;
+    final account = AccountService(store, backend);
+    await account.verifyCode('a@example.com', '123456');
+    backend.failing = true;
+    await expectLater(account.deleteAccount(), throwsException);
+    backend.failing = false;
+    await store.add(apple);
+    await store.saveCart();
+    await pumpEventQueue();
+    expect(backend.carts, hasLength(1));
+  });
+
+  testWidgets('Settings: signing out asks again before changes are lost',
+      (tester) async {
+    tester.view.physicalSize = const Size(393, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = await freshStore();
+    final backend = _FlakyBackend()..failing = false;
+    final account = AccountService(store, backend);
+    await account.verifyCode('a@example.com', '123456');
+    await tester.pumpWidget(EcoBasketApp(store: store, account: account));
+    backend.failing = true;
+    await store.add(apple);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+
+    Future<void> signOut() async {
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Sign out').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Some changes aren\'t saved'), findsOneWidget);
+    }
+
+    await signOut();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(account.signedIn, isTrue);
+    expect(store.basket, hasLength(1));
+
+    await signOut();
+    await tester.tap(find.text('Sign out anyway'));
+    await tester.pumpAndSettle();
+    expect(account.signedIn, isFalse);
+    expect(store.basket, isEmpty);
+  });
+
   testWidgets('Settings: sign in with an emailed code', (tester) async {
     tester.view.physicalSize = const Size(393, 2400);
     tester.view.devicePixelRatio = 1;
@@ -292,9 +446,27 @@ void main() {
 class _FlakyBackend extends FakeBackend {
   bool failing = true;
 
+  /// Saves never finish, as on a very bad connection.
+  bool hang = false;
+  Completer<void>? slowPull;
+
+  @override
+  Future<CloudData> pull() async {
+    final data = await super.pull();
+    await slowPull?.future;
+    return data;
+  }
+
   @override
   Future<void> pushState(CloudData data) async {
+    if (hang) await Completer<void>().future;
     if (failing) throw Exception('offline');
     await super.pushState(data);
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    if (failing) throw Exception('offline');
+    await super.deleteAccount();
   }
 }

@@ -27,6 +27,11 @@ abstract class AccountBackend {
   Future<void> deleteCarts(List<String> ids);
 }
 
+/// Signing out now would lose changes that only this device has.
+class UnsavedChanges implements Exception {
+  const UnsavedChanges();
+}
+
 /// Why signing in didn't work, in words for the person.
 class AccountError implements Exception {
   const AccountError(this.message);

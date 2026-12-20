@@ -27,6 +27,8 @@ class BasketStore extends ChangeNotifier {
   static const _countryKey = 'country_v1';
   static const _changedKey = 'state_changed_at_v1';
   static const _syncedKey = 'synced_cart_ids_v1';
+  static const _savedStateKey = 'state_saved_at_v1';
+  static const _ownerKey = 'account_owner_v1';
 
   /// Older scans are dropped beyond this many.
   static const historyLimit = 100;
@@ -140,7 +142,8 @@ class BasketStore extends ChangeNotifier {
   }
 
   /// "Clear my data" (plan 2.4): removes the basket, saved carts and history.
-  Future<void> clearAll() async {
+  /// With [forgetAccount], also whose data it was: for signing out.
+  Future<void> clearAll({bool forgetAccount = false}) async {
     _basket.clear();
     _savedCarts.clear();
     _history.clear();
@@ -150,6 +153,10 @@ class BasketStore extends ChangeNotifier {
       _prefs.remove(_historyKey),
       _prefs.remove(_countryKey),
       _prefs.remove(_syncedKey),
+      if (forgetAccount) ...[
+        _prefs.remove(_savedStateKey),
+        _prefs.remove(_ownerKey),
+      ],
     ]);
     // Newer than the account's copy, so a signed-in person's account is
     // emptied too rather than filling this device again.
@@ -171,8 +178,26 @@ class BasketStore extends ChangeNotifier {
   /// device; one that isn't listed is new on this one.
   Set<String>? get syncedCartIds => _prefs.getStringList(_syncedKey)?.toSet();
 
-  Future<void> setSyncedCartIds(Set<String> ids) =>
-      _prefs.setStringList(_syncedKey, ids.toList());
+  /// Remembers that the account has these carts, and the basket, history and
+  /// country as they were at [stateChangedAt].
+  Future<void> markSaved(Set<String> cartIds, DateTime? stateChangedAt) async {
+    await _prefs.setStringList(_syncedKey, cartIds.toList());
+    await _prefs.setString(
+        _savedStateKey, stateChangedAt?.toUtc().toIso8601String() ?? '');
+  }
+
+  /// Whether this device has changes that the account doesn't have yet.
+  bool get hasUnsavedChanges =>
+      (_prefs.getString(_changedKey) ?? '') !=
+          (_prefs.getString(_savedStateKey) ?? '') ||
+      !setEquals(
+          {for (final c in _savedCarts) c.id}, syncedCartIds ?? const {});
+
+  /// The email address of the account this device's data belongs to. Null
+  /// before the first sign-in.
+  String? get owner => _prefs.getString(_ownerKey);
+
+  Future<void> setOwner(String email) => _prefs.setString(_ownerKey, email);
 
   /// Everything an account keeps, as it is on this device now.
   CloudData get cloudData => CloudData(

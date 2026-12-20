@@ -45,6 +45,7 @@ Future<AccountBackend?> _accountBackend() async {
     await Supabase.initialize(
       url: AccountConfig.supabaseUrl,
       publishableKey: AccountConfig.supabaseKey,
+      authOptions: SupabaseBackend.authOptions,
     );
     return SupabaseBackend();
   } catch (e) {

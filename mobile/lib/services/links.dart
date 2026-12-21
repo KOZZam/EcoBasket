@@ -29,6 +29,12 @@ class Links {
   /// The website of A. Creative, who made EcoBasket.
   static const creator = 'https://www.acreative.at';
 
+  /// The creators of EcoBasket, linked from "About the project".
+  static const anastasiiaKozlova =
+      'https://www.linkedin.com/in/kozlovaanastasiia/';
+  static const bilyanaYordanova =
+      'https://www.linkedin.com/in/bilyana-y-781a6228a/';
+
   /// Where the web app is published (task W.2).
   static const site = 'https://ecobasket.acreative.at/';
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/links.dart';
 import '../theme/app_theme.dart';
+import 'about_project.dart';
 import 'design_canvas.dart';
 
 /// On a wide screen (a computer), shows the app inside a phone outline in the
@@ -143,29 +144,34 @@ class _Introduction extends StatelessWidget {
         height: 1.5,
         color: AppColors.white,
         decoration: TextDecoration.none);
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          label: 'EcoBasket',
-          header: true,
-          child: const SizedBox(width: 280, child: Art('logo')),
-        ),
-        const SizedBox(height: 28),
-        const Text(
-          'Scan a food barcode and see its Green-Score, from A+ to F. '
-          'Keep a basket while you shop and see how many good choices '
-          'you made.',
-          style: text,
-        ),
-        const SizedBox(height: 20),
-        Text(
-          'Works best on your phone: open this page there and add it to '
-          'your Home Screen.',
-          style: text.copyWith(color: AppColors.lime),
-        ),
-      ],
+    // Scrolls in a low window once "About the project" is open.
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            label: 'EcoBasket',
+            header: true,
+            child: const SizedBox(width: 280, child: Art('logo')),
+          ),
+          const SizedBox(height: 28),
+          const Text(
+            'Scan a food barcode and see its Green-Score, from A+ to F. '
+            'Keep a basket while you shop and see how many good choices '
+            'you made.',
+            style: text,
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Works best on your phone: open this page there and add it to '
+            'your Home Screen.',
+            style: text.copyWith(color: AppColors.lime),
+          ),
+          const SizedBox(height: 20),
+          const AboutProject(onDark: true),
+        ],
+      ),
     );
   }
 }

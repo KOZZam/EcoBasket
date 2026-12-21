@@ -98,5 +98,49 @@ void main() {
     expect(find.text('Impressum'), findsOneWidget);
     final home = tester.getRect(find.text('Your foodprint'));
     expect(home.center.dx, greaterThan(desktop.width / 2));
+
+    // "About the project" opens beside the app.
+    expect(find.textContaining('Bilyana Yordanova'), findsNothing);
+    await tester.tap(find.text('About the project'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bilyana Yordanova'), findsOneWidget);
+    expect(find.text('admin@acreative.at'), findsOneWidget);
   });
+
+  for (final (name, size, scale) in [
+    ('smallest iPhone', small, 2.0),
+    ('low desktop window', const Size(1100, 560), 1.0),
+  ]) {
+    testWidgets('"About the project" opens in Settings and fits: $name',
+        (tester) async {
+      useScreen(tester, size, textScale: scale);
+      await tester.pumpWidget(EcoBasketApp(store: store));
+      await tester.pumpAndSettle();
+      final wide = size.width > 1000;
+      if (wide) {
+        // First open the one beside the app, which scrolls in a low
+        // window; nothing may overflow.
+        await tester.ensureVisible(find.text('About the project'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('About the project'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      final inSettings = find.descendant(
+          of: find.byType(ListView), matching: find.text('About the project'));
+      final list = find
+          .descendant(
+              of: find.byType(ListView), matching: find.byType(Scrollable))
+          .first;
+      await tester.scrollUntilVisible(inSettings, 200, scrollable: list);
+      // Clear of the menu bar at the bottom.
+      await tester.drag(list, const Offset(0, -250));
+      await tester.pumpAndSettle();
+      await tester.tap(inSettings);
+      await tester.pumpAndSettle();
+      expect(find.text('Anastasiia Kozlova'), findsNWidgets(wide ? 2 : 1));
+      expect(find.text('Bilyana Yordanova'), findsNWidgets(wide ? 2 : 1));
+    });
+  }
 }

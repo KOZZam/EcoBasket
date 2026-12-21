@@ -10,6 +10,7 @@ import '../services/find_country.dart';
 import '../services/links.dart';
 import '../services/install_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/about_project.dart';
 import '../widgets/basket_counter.dart';
 import '../widgets/install_hint.dart';
 import '../widgets/sorting_guide.dart';
@@ -153,7 +154,9 @@ class ProfileScreen extends StatelessWidget {
                 child: const Text('Clear my data'),
               ),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 18),
+            const AboutProject(),
+            const SizedBox(height: 18),
             const Text('Legal', style: AppText.section),
             const SizedBox(height: 4),
             TextLink(

@@ -54,6 +54,7 @@ Thought experiment: launch as a web app at a subdomain of acreative.at instead o
 - [x] **W.9 Home in the middle of the menu:** Search, Scan, Home, My carts, Settings. This differs from the Figma order.
 - [x] **W.10 Search while typing:** food words from a list in the app complete the typing at once, and products appear after a half-second pause. Unfinished words and German names are found, and products from the chosen country come first. Typing uses at most 6 of the 10 searches a minute that Open Food Facts allows. Live since 20 Dec 2026.
 - [ ] **W.11 Safer accounts:** people sign in with a code only, never through a link. Signing out keeps unsaved changes unless the person chooses to lose them, works without a connection, and leaves nothing for the next person.
+- [ ] **W.12 About the project:** a collapsible section in Settings and beside the app on a computer, naming both creators with their LinkedIn pages and the contact email.
 
 ## Phase 0: Prepare
 

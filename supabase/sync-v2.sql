@@ -2,9 +2,9 @@
 --
 -- Run once in the Supabase dashboard (SQL Editor > New query > paste > Run),
 -- before the app version that uses it is published. Running it again, before
--- or after the publish, changes nothing. It only adds: no table, column or
--- row is removed or changed, and user_state and saved_carts keep working for
--- app versions that are still open in a browser tab.
+-- or after the publish, changes nothing. Running it only adds: no table,
+-- column or row is removed or changed, and user_state and saved_carts keep
+-- working for app versions that are still open in a browser tab.
 --
 -- What it adds:
 -- - sync_entries: one row per basket item, scan, saved cart, the country and
@@ -16,7 +16,8 @@
 -- - sync_push(changes): writes a device's changes in one request and decides
 --   conflicts (see sync_resolve). It also folds the carts of past years into
 --   one total per year and deletes the scans of past years.
--- - sync_clear(): "Clear my data". Marks every row of the person as deleted.
+-- - sync_clear(): "Clear my data". Marks every row of the person as deleted
+--   and removes their rows from user_state and saved_carts.
 -- - Triggers on user_state and saved_carts, so changes from an older app
 --   version reach sync_entries.
 -- - A one-time copy of user_state and saved_carts into sync_entries.
@@ -342,9 +343,10 @@ begin
 end;
 $$;
 
--- "Clear my data": marks every row of the signed-in person as deleted, rows
--- this app version can't read included. Each row gets a new rev, so every
--- device learns of it. Returns the rows.
+-- "Clear my data": removes the signed-in person's rows from user_state and
+-- saved_carts, and marks every row of theirs in sync_entries as deleted, rows
+-- this app version can't read included. Each of those gets a new rev, so
+-- every device learns of it. Returns the sync_entries rows.
 create or replace function public.sync_clear()
 returns jsonb
 language plpgsql
@@ -358,6 +360,10 @@ begin
     raise exception 'not signed in';
   end if;
   perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
+  -- Before the update below: deleting a cart fires saved_carts_deleted, which
+  -- gives its row a new rev.
+  delete from public.user_state s where s.user_id = me;
+  delete from public.saved_carts c where c.user_id = me;
   with cleared as (
     update public.sync_entries e set value = null
     where e.user_id = me

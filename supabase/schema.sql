@@ -1,6 +1,7 @@
 -- EcoBasket accounts: what is kept for a signed-in person.
 --
 -- Run once in the Supabase dashboard: SQL Editor > New query > paste > Run.
+-- Then run sync-v2.sql, which adds the row-by-row sync the app uses.
 -- Every table has row level security, so a person can only ever read and
 -- change their own rows, even though the app's (public) key is in the web
 -- page. Deleting the account deletes all of it (on delete cascade).

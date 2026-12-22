@@ -19,9 +19,16 @@ import 'sync_rules.dart';
 /// and the last rev this device has seen ([syncCursor]).
 class BasketStore extends ChangeNotifier {
   BasketStore(this._prefs) {
-    _basket = _readList(_basketKey, BasketItem.fromJson);
-    _savedCarts = _readList(_cartsKey, SavedCart.fromJson);
-    _history = _readList(_historyKey, ScanRecord.fromJson);
+    // The stored entries that can't be read, with their keys where known.
+    final unread = <(SyncKind, String?)>[];
+    _basket = _readList(_basketKey, BasketItem.fromJson,
+        (e) => unread.add((SyncKind.basket, _barcodeOf(e))));
+    _savedCarts = _readList(_cartsKey, SavedCart.fromJson, (e) {
+      final id = e is Map ? e['id'] : null;
+      unread.add((SyncKind.cart, id is String ? id : null));
+    });
+    _history = _readList(_historyKey, ScanRecord.fromJson,
+        (e) => unread.add((SyncKind.scan, _barcodeOf(e))));
     _country = _prefs.getString(_countryKey);
     _pending = (_prefs.getStringList(_pendingKey) ?? const []).toSet();
     _revs = {
@@ -32,6 +39,42 @@ class BasketStore extends ChangeNotifier {
       for (final MapEntry(:key, :value) in _readMap(_yearTotalsKey).entries)
         if (value is Map<String, dynamic>) key: value,
     };
+    _keepInAccount(unread);
+  }
+
+  static String? _barcodeOf(Object? entry) {
+    final product = entry is Map ? entry['product'] : null;
+    final barcode = product is Map ? product['barcode'] : null;
+    return barcode is String ? barcode : null;
+  }
+
+  /// An entry that can't be read is missing here, but it was not deleted, so
+  /// no deletion may be sent to the account for it.
+  void _keepInAccount(List<(SyncKind, String?)> unread) {
+    _pending.removeAll([
+      for (final (kind, key) in unread)
+        if (key != null) SyncEntry.idOf(kind, key)
+    ]);
+    // A device from before sync v2 takes a cart it had saved, and no longer
+    // has, as deleted (_prepareJoin). An unreadable cart is taken off that
+    // list. Without its id, so is every cart that is missing here.
+    final synced = _legacySynced;
+    final carts = {
+      for (final (kind, key) in unread)
+        if (kind == SyncKind.cart) key
+    };
+    if (synced == null || carts.isEmpty) return;
+    final kept = carts.contains(null)
+        ? synced.intersection({for (final c in _savedCarts) c.id})
+        : synced.difference(carts);
+    if (kept.length == synced.length) return;
+    // "Clear my data" still deletes them in the account.
+    for (final id in synced.difference(kept)) {
+      _revs.putIfAbsent(SyncEntry.idOf(SyncKind.cart, id), () => 0);
+    }
+    // A full storage sets [storageFull]; the next start does this again.
+    _save(_revsKey, jsonEncode(_revs)).ignore();
+    _save(_syncedKey, kept.toList()).ignore();
   }
 
   static Future<BasketStore> load() async =>
@@ -715,8 +758,10 @@ class BasketStore extends ChangeNotifier {
   }
 
   /// Reads a stored list. An entry that can't be read (for example from an
-  /// older version) is left out on its own; the others are kept.
-  List<T> _readList<T>(String key, T Function(Map<String, dynamic>) fromJson) {
+  /// older version) is left out on its own; the others are kept. [onUnread]
+  /// gets each entry left out, or null when the whole list can't be read.
+  List<T> _readList<T>(String key, T Function(Map<String, dynamic>) fromJson,
+      void Function(Object?) onUnread) {
     final raw = _prefs.getString(key);
     if (raw == null) return [];
     final Object? list;
@@ -724,15 +769,20 @@ class BasketStore extends ChangeNotifier {
       list = jsonDecode(raw);
     } catch (e) {
       debugPrint('Could not read $key: $e');
+      onUnread(null);
       return [];
     }
-    if (list is! List) return [];
+    if (list is! List) {
+      onUnread(null);
+      return [];
+    }
     final items = <T>[];
     for (final e in list) {
       try {
         items.add(fromJson(e as Map<String, dynamic>));
       } catch (err) {
         debugPrint('Skipped an entry of $key: $err');
+        onUnread(e);
       }
     }
     return items;

@@ -13,7 +13,11 @@ import 'package:ecobasket/services/sync_rules.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// Comes with shared_preferences; only the in-memory store is used.
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
+import 'sync_server_test.dart' show QuotaStore;
 import 'sync_table.dart';
 
 /// The account's data as one snapshot, for describing an account in tests.
@@ -508,6 +512,63 @@ void main() {
       handle.dispose();
     });
   }
+
+  group('full browser storage is said in Settings', () {
+    final message = find.textContaining('storage for EcoBasket is full');
+
+    /// A device whose storage can be filled by lowering the quota.
+    Future<(BasketStore, QuotaStore)> quotaDevice() async {
+      final storage = QuotaStore();
+      SharedPreferences.resetStatic();
+      SharedPreferencesStorePlatform.instance = storage;
+      return (await BasketStore.load(), storage);
+    }
+
+    Future<void> openSettings(
+        WidgetTester tester, BasketStore store, AccountService account) async {
+      // Tall, so the whole Settings list is built.
+      tester.view.physicalSize = const Size(393, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(EcoBasketApp(store: store, account: account));
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('when rows from the account cannot be stored', (tester) async {
+      final (store, storage) = await quotaDevice();
+      final backend = FakeBackend();
+      final account = AccountService(store, backend);
+      await account.verifyCode('a@example.com', '123456');
+      await openSettings(tester, store, account);
+      expect(message, findsNothing);
+
+      // Another device saves a cart; this one has no room for it.
+      storage.quota = storage.used + 5;
+      backend.carts['old'] = cart('old', DateTime(2026, 11, 1));
+      await account.retry();
+      await tester.pumpAndSettle();
+
+      expect(message, findsOneWidget);
+      account.dispose();
+    });
+
+    testWidgets('when a past year cannot be folded, without signing in',
+        (tester) async {
+      final (store, storage) = await quotaDevice();
+      await store.add(apple);
+      await store.saveCart(now: DateTime(2025, 5, 1));
+      storage.quota = storage.used + 5;
+      await store.archivePastYears(now: DateTime(2026, 1, 2));
+      expect(store.savedCarts, hasLength(1));
+      final account = AccountService(store, FakeBackend());
+
+      await openSettings(tester, store, account);
+
+      expect(find.text('Sign in'), findsOneWidget);
+      expect(message, findsOneWidget);
+    });
+  });
 
   testWidgets('without an account server there is no account option',
       (tester) async {

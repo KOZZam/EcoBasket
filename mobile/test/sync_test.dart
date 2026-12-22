@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:ecobasket/models/basket.dart';
+import 'package:ecobasket/models/country.dart';
 import 'package:ecobasket/models/product.dart';
 import 'package:ecobasket/services/account_service.dart';
 import 'package:ecobasket/services/basket_store.dart';
@@ -555,6 +556,213 @@ void main() {
     expect(basket(storeB.basket), 'Apple 3');
   });
 
+  // ---- Two devices, clearing, and unreadable entries -----------------------
+
+  List<String> scans(Iterable<ScanRecord> records) =>
+      [for (final r in records) r.product.name]..sort();
+
+  List<String> ids(Iterable<SavedCart> carts) =>
+      [for (final c in carts) c.id]..sort();
+
+  /// The keys of the account's rows of [kind] that aren't deleted.
+  List<String> live(NetBackend backend, SyncKind kind) => [
+        for (final e in backend.table.rows.values)
+          if (e.kind == kind && e.value != null) e.key
+      ]..sort();
+
+  for (final offline in [false, true]) {
+    test(
+        'two-devices-merge-scans-country-and-carts '
+        '(${offline ? 'offline' : 'online'})', () async {
+      final backend = NetBackend();
+      final storeA = await freshStore();
+      await open(storeA, backend).verifyCode(mail, code);
+      final storeB = await freshStore();
+      await open(storeB, backend).verifyCode(mail, code);
+
+      backend.offline = offline;
+      await storeA.recordScan(apple);
+      await storeB.recordScan(pear);
+      await storeA.setCountry(Country.byCode('DE')!);
+      await storeA.add(apple);
+      final onA = await storeA.saveCart(now: DateTime(2026, 12, 1));
+      await storeB.add(pear);
+      final onB = await storeB.saveCart(now: DateTime(2026, 12, 2));
+      await pumpEventQueue();
+      backend.offline = false;
+      await open(storeA, backend).start();
+      await open(storeB, backend).start();
+      await open(storeA, backend).start();
+
+      final both = [onA!.id, onB!.id]..sort();
+      expect(scans(backend.state.history), ['Apple', 'Pear']);
+      expect(backend.state.country, 'DE');
+      expect(ids(backend.carts.values), both);
+      for (final s in [storeA, storeB]) {
+        expect(scans(s.history), ['Apple', 'Pear']);
+        expect(s.country.code, 'DE');
+        expect(s.countryChosen, isTrue);
+        expect(ids(s.savedCarts), both);
+        expect(s.hasUnsavedChanges, isFalse);
+      }
+    });
+  }
+
+  test('two-devices-change-the-country', () async {
+    final backend = NetBackend();
+    final storeA = await freshStore();
+    await open(storeA, backend).verifyCode(mail, code);
+    final storeB = await freshStore();
+    await open(storeB, backend).verifyCode(mail, code);
+    backend.offline = true;
+    await storeA.setCountry(Country.byCode('DE')!);
+    await storeB.setCountry(Country.byCode('CH')!);
+    await pumpEventQueue();
+    backend.offline = false;
+    // B reaches the account last.
+    await open(storeA, backend).start();
+    await open(storeB, backend).start();
+    await open(storeA, backend).start();
+    expect(backend.state.country, 'CH');
+    expect(storeA.country.code, 'CH');
+    expect(storeB.country.code, 'CH');
+  });
+
+  for (final offline in [false, true]) {
+    test(
+        'clear-my-data-reaches-account-and-other-device '
+        '(cleared ${offline ? 'offline' : 'online'})', () async {
+      final backend = NetBackend();
+      backend.table.write(SyncKind.year, '2025', {
+        'grades': {'a': 2}
+      });
+      final storeA = await freshStore();
+      final prefsA = await SharedPreferences.getInstance();
+      await open(storeA, backend).verifyCode(mail, code);
+      await storeA.add(apple);
+      await storeA.saveCart();
+      await storeA.add(pear);
+      await storeA.recordScan(apple);
+      await storeA.setCountry(Country.byCode('DE')!);
+      await pumpEventQueue();
+      final storeB = await freshStore();
+      await open(storeB, backend).verifyCode(mail, code);
+      for (final kind in SyncKind.values) {
+        expect(live(backend, kind), isNotEmpty, reason: '$kind before');
+      }
+      expect(storeB.savedCarts, hasLength(1));
+
+      backend.offline = offline;
+      await storeA.clearAll();
+      await pumpEventQueue();
+      // Offline, the app is closed and opened again before it can send.
+      final reopened = offline ? BasketStore(prefsA) : storeA;
+      _open.remove(storeA)!.dispose();
+      backend.offline = false;
+      await open(reopened, backend).start();
+      await pumpEventQueue();
+      await open(storeB, backend).start();
+
+      for (final kind in SyncKind.values) {
+        expect(live(backend, kind), isEmpty, reason: '$kind in the account');
+      }
+      for (final s in [reopened, storeB]) {
+        expect(s.basket, isEmpty);
+        expect(s.history, isEmpty);
+        expect(s.savedCarts, isEmpty);
+        expect(s.yearTotals, isEmpty);
+        expect(s.countryChosen, isFalse);
+        expect(s.hasUnsavedChanges, isFalse);
+      }
+    });
+  }
+
+  test('unreadable-rows-in-the-account-stay-and-the-rest-syncs', () async {
+    final backend = NetBackend();
+    final noName = {
+      'product': {'barcode': '9'},
+      'quantity': 1,
+    };
+    final noDate = {'product': pear.toJson()..['barcode'] = '8'};
+    backend.table
+      ..write(SyncKind.basket, '9', noName)
+      ..write(SyncKind.scan, '8', noDate)
+      ..write(SyncKind.basket, pear.barcode,
+          const BasketItem(product: pear).toJson())
+      ..write(SyncKind.scan, pear.barcode,
+          ScanRecord(product: pear, scannedAt: DateTime(2026, 12, 1)).toJson());
+    final store = await freshStore();
+    final account = open(store, backend);
+    await account.verifyCode(mail, code);
+    expect(account.status, SyncStatus.synced);
+    expect(names(store.basket), ['Pear']);
+    expect(scans(store.history), ['Pear']);
+
+    await store.add(apple);
+    await store.recordScan(apple);
+    await pumpEventQueue();
+    await open(store, backend).start();
+
+    expect(account.status, SyncStatus.synced);
+    expect(store.hasUnsavedChanges, isFalse);
+    expect(live(backend, SyncKind.basket), ['1', '2', '9']);
+    expect(live(backend, SyncKind.scan), ['1', '2', '8']);
+    expect(backend.table.rows['basket:9']!.value, noName);
+    expect(backend.table.rows['scan:8']!.value, noDate);
+  });
+
+  /// Spoils the stored entry of [key] that [test] picks.
+  Future<void> spoil(SharedPreferences prefs, String key,
+      void Function(Map<String, dynamic>) change) async {
+    final raw = jsonDecode(prefs.getString(key)!) as List;
+    change(raw.first as Map<String, dynamic>);
+    await prefs.setString(key, jsonEncode(raw));
+  }
+
+  test('unreadable-cart-on-the-device-keeps-its-account-row', () async {
+    final backend = NetBackend()
+      ..carts['a'] = cart('a', DateTime(2026, 11, 2))
+      ..carts['b'] = cart('b', DateTime(2026, 11, 1));
+    final store = await freshStore();
+    final prefs = await SharedPreferences.getInstance();
+    await open(store, backend).verifyCode(mail, code);
+    final row = backend.table.rows['cart:a']!;
+    await spoil(prefs, 'saved_carts_v1', (c) => c['saved_at'] = null);
+
+    final reopened = BasketStore(prefs);
+    expect(ids(reopened.savedCarts), ['b']);
+    final account = open(reopened, backend);
+    await account.start();
+    await reopened.add(pear);
+    await reopened.saveCart(now: DateTime(2026, 12, 1));
+    await pumpEventQueue();
+
+    expect(account.status, SyncStatus.synced);
+    expect(backend.carts.keys, hasLength(3));
+    expect(backend.table.rows['cart:a'], same(row));
+  });
+
+  test('unreadable-basket-item-with-an-unsent-change-keeps-its-account-row',
+      () async {
+    final backend = NetBackend();
+    final store = await freshStore();
+    final prefs = await SharedPreferences.getInstance();
+    await open(store, backend).verifyCode(mail, code);
+    await store.add(apple);
+    await pumpEventQueue();
+    backend.offline = true;
+    await store.setQuantity(apple, 2);
+    await pumpEventQueue();
+    await spoil(prefs, 'basket_v1', (i) => i['quantity'] = 'two');
+    backend.offline = false;
+
+    final account = open(BasketStore(prefs), backend);
+    await account.start();
+
+    expect(account.status, SyncStatus.synced);
+    expect(live(backend, SyncKind.basket), ['1']);
+  });
+
   group('the move from the old app', () {
     Map<String, dynamic> item(Product p, int n) =>
         BasketItem(product: p, quantity: n).toJson();
@@ -689,6 +897,38 @@ void main() {
       expect(store.country.code, 'DE');
       expect(store.hasUnsavedChanges, isFalse);
       expect(prefs.getStringList('synced_cart_ids_v1'), isNull);
+    });
+
+    for (final (what, change) in <(String, void Function(Map))>[
+      ('its date is unreadable', (c) => c['saved_at'] = null),
+      ('its id is unreadable', (c) => c['id'] = null),
+    ]) {
+      test('an unreadable cart on the device keeps its account row: $what',
+          () async {
+        final (_, prefs) = await device(basketSaved: true);
+        final raw = jsonDecode(prefs.getString('saved_carts_v1')!) as List;
+        change(raw.last as Map); // c1, which the account has
+        await prefs.setString('saved_carts_v1', jsonEncode(raw));
+        final backend = account();
+        final store = BasketStore(prefs);
+        backend.offline = true;
+        await open(store, backend).start();
+        // A change rewrites the stored carts before the first sync.
+        await store.deleteSavedCart('c3');
+        backend.offline = false;
+        await open(BasketStore(prefs), backend).start();
+        expect(backend.carts.keys, containsAll(['c1', 'c4']));
+      });
+    }
+
+    test('an unreadable cart list on the device deletes nothing', () async {
+      final (_, prefs) = await device(basketSaved: true);
+      await prefs.setString('saved_carts_v1', 'not json');
+      final backend = account();
+      final store = BasketStore(prefs);
+      await open(store, backend).start();
+      expect(backend.carts.keys.toSet(), {'c1', 'c2', 'c4'});
+      expect(ids(store.savedCarts), ['c1', 'c2', 'c4']);
     });
 
     test('carries over unsaved basket changes', () async {

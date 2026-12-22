@@ -16,6 +16,7 @@
 -- - sync_push(changes): writes a device's changes in one request and decides
 --   conflicts (see sync_resolve). It also folds the carts of past years into
 --   one total per year and deletes the scans of past years.
+-- - sync_clear(): "Clear my data". Marks every row of the person as deleted.
 -- - Triggers on user_state and saved_carts, so changes from an older app
 --   version reach sync_entries.
 -- - A one-time copy of user_state and saved_carts into sync_entries.
@@ -341,6 +342,36 @@ begin
 end;
 $$;
 
+-- "Clear my data": marks every row of the signed-in person as deleted, rows
+-- this app version can't read included. Each row gets a new rev, so every
+-- device learns of it. Returns the rows.
+create or replace function public.sync_clear()
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  answer jsonb;
+begin
+  if me is null then
+    raise exception 'not signed in';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
+  with cleared as (
+    update public.sync_entries e set value = null
+    where e.user_id = me
+    returning e.kind, e.key, e.rev
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'kind', c.kind, 'key', c.key, 'value', null, 'rev', c.rev)),
+    '[]'::jsonb)
+  into answer
+  from cleared c;
+  return answer;
+end;
+$$;
+
 -- Older app versions write user_state as a whole. Each basket item and scan
 -- that this write changed is merged into sync_entries, as a change made
 -- without knowing the latest value. An item that is the same as before the
@@ -467,6 +498,7 @@ revoke all on function
   public.sync_merge(uuid, text, text, jsonb),
   public.sync_archive(),
   public.sync_push(jsonb),
+  public.sync_clear(),
   public.user_state_to_sync(),
   public.saved_carts_to_sync(),
   public.saved_carts_deleted()
@@ -481,6 +513,7 @@ grant execute on function
   public.sync_merge(uuid, text, text, jsonb),
   public.sync_archive(),
   public.sync_push(jsonb),
+  public.sync_clear(),
   public.user_state_to_sync(),
   public.saved_carts_to_sync(),
   public.saved_carts_deleted()

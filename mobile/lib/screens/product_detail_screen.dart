@@ -9,6 +9,7 @@ import '../services/basket_store.dart';
 import '../services/find_country.dart';
 import '../services/links.dart';
 import '../services/open_food_facts_service.dart';
+import '../services/visit_counter.dart';
 import '../theme/app_theme.dart';
 import '../widgets/basket_counter.dart';
 import '../widgets/green_score_badge.dart';
@@ -31,6 +32,7 @@ class ProductDetailScreen extends StatelessWidget {
   final OpenFoodFactsService? service;
 
   Future<void> _addToBasket(BuildContext context) async {
+    VisitCounter.count(VisitEvent.addToBasket);
     await context.read<BasketStore>().add(product);
     if (!context.mounted) return;
     Navigator.push(

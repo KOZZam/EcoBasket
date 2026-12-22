@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../services/account_backend.dart';
 import '../services/account_service.dart';
+import '../services/visit_counter.dart';
 import '../theme/app_theme.dart';
 
 /// Sign in or create an account with an emailed code: no password.
@@ -67,6 +68,7 @@ class _SignInScreenState extends State<SignInScreen> {
     }
     await _run(() async {
       await context.read<AccountService>().verifyCode(_sentTo!, code);
+      VisitCounter.count(VisitEvent.signIn);
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context);

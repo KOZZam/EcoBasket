@@ -8,6 +8,7 @@ import '../services/basket_store.dart';
 import '../services/links.dart';
 import '../services/open_food_facts_service.dart';
 import '../services/scan_messages.dart';
+import '../services/visit_counter.dart';
 import '../theme/app_theme.dart';
 import '../widgets/basket_counter.dart';
 import 'product_detail_screen.dart';
@@ -51,7 +52,10 @@ Future<void> openScannerRoute(BuildContext context) =>
 /// Full-screen camera (Figma 4 and 5.1). Scanning is automatic, so there is
 /// no shutter button (plan 3.3).
 class ScannerScreen extends StatefulWidget {
-  const ScannerScreen({super.key});
+  const ScannerScreen({super.key, this.service});
+
+  /// For tests; the screen makes its own otherwise.
+  final OpenFoodFactsService? service;
 
   static const routeName = 'scanner';
 
@@ -89,7 +93,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
       BarcodeFormat.upcE,
     ],
   );
-  final OpenFoodFactsService _openFoodFacts = OpenFoodFactsService();
+  late final OpenFoodFactsService _openFoodFacts =
+      widget.service ?? OpenFoodFactsService();
   bool _isProcessing = false;
   String? _lastScannedCode;
   _Bubble _bubble = const _Hint();
@@ -99,7 +104,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
   void dispose() {
     _bubbleTimer?.cancel();
     controller.dispose();
-    _openFoodFacts.close();
+    if (widget.service == null) _openFoodFacts.close();
     super.dispose();
   }
 
@@ -136,9 +141,11 @@ class _ScannerScreenState extends State<ScannerScreen> {
       _isProcessing = true;
       _lastScannedCode = code;
     });
+    VisitCounter.count(VisitEvent.scan);
 
     try {
       final product = await _openFoodFacts.lookUp(code);
+      VisitCounter.count(VisitEvent.productFound);
       if (!mounted) return;
       await context.read<BasketStore>().recordScan(product);
       if (!mounted) return;
@@ -150,6 +157,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
             builder: (context) => ProductDetailScreen(product: product)),
       );
     } catch (e) {
+      if (e is ProductNotFound) VisitCounter.count(VisitEvent.productNotFound);
       if (!mounted) return;
       _show(e is ProductNotFound
           ? _NotFound(code)

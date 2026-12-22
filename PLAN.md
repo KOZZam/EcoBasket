@@ -55,6 +55,8 @@ Thought experiment: launch as a web app at a subdomain of acreative.at instead o
 - [x] **W.10 Search while typing:** food words from a list in the app complete the typing at once, and products appear after a half-second pause. Unfinished words and German names are found, and products from the chosen country come first. Typing uses at most 6 of the 10 searches a minute that Open Food Facts allows. Live since 20 Dec 2026.
 - [ ] **W.11 Safer accounts:** people sign in with a code only, never through a link. Signing out keeps unsaved changes unless the person chooses to lose them, works without a connection, and leaves nothing for the next person.
 - [ ] **W.12 About the project:** a collapsible section in Settings and beside the app on a computer, naming both creators with their LinkedIn pages and the contact email.
+- [ ] **W.13 Count actions for test users:** GoatCounter counts nine actions by name only (`scan`, `product-found`, `product-not-found`, `add-to-basket`, `save-cart`, `search`, `sorting-guide`, `install`, `sign-in`), never a barcode, product, search words or email. Campaign links with `?utm_campaign=` need no change to the script (GoatCounter help, read 22 Dec 2026). README has "Promoting EcoBasket"; privacy policy section 3 updated 22 Dec 2026 (adviser to review).
+  - Check: `flutter test` (visit_counter_test.dart), and in the built site with GoatCounter stubbed, eight of the nine events reached `window.goatcounter.count` (sign-in by test only); nothing breaks without GoatCounter. Passed 22 Dec 2026. Still to see: the events in the dashboard after publishing (You approve the publish).
 
 ## Phase 0: Prepare
 

@@ -5,6 +5,7 @@ import '../models/disposal.dart';
 import '../models/product.dart';
 import '../services/basket_store.dart';
 import '../services/links.dart';
+import '../services/visit_counter.dart';
 import '../theme/app_theme.dart';
 import 'text_link.dart';
 
@@ -112,6 +113,7 @@ class SortingGuide extends StatelessWidget {
 
 /// [SortingGuide] in a sheet, with its sources.
 Future<void> showSortingGuide(BuildContext context) {
+  VisitCounter.count(VisitEvent.sortingGuide);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,

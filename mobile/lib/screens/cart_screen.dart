@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/basket.dart';
 import '../services/basket_store.dart';
+import '../services/visit_counter.dart';
 import '../theme/app_theme.dart';
 import '../widgets/basket_summary_view.dart';
 import '../widgets/empty_state.dart';
@@ -22,7 +23,9 @@ class CartScreen extends StatelessWidget {
     );
     if (shopName == null) return; // cancelled
     final cart = await store.saveCart(shopName: shopName);
-    if (cart == null || !context.mounted) return;
+    if (cart == null) return;
+    VisitCounter.count(VisitEvent.saveCart);
+    if (!context.mounted) return;
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => CelebrationScreen(cart: cart)),

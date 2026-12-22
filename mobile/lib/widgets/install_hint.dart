@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../services/install_device.dart';
 import '../services/install_service.dart';
+import '../services/visit_counter.dart';
 import '../theme/app_theme.dart';
 
 /// The words for installing EcoBasket on this device.
@@ -90,6 +91,7 @@ class InstallTexts {
 Future<void> startInstall(BuildContext context) async {
   final install = context.read<InstallService?>();
   if (install == null) return;
+  VisitCounter.count(VisitEvent.install);
   if (install.canPrompt) {
     final accepted = await install.prompt();
     if (accepted && context.mounted) {
@@ -104,8 +106,8 @@ Future<void> startInstall(BuildContext context) async {
 
 /// The steps for this device, in a sheet.
 Future<void> showInstallSteps(BuildContext context) {
-  final texts = InstallTexts.of(
-      context.read<InstallService?>()?.way ?? InstallWay.none);
+  final texts =
+      InstallTexts.of(context.read<InstallService?>()?.way ?? InstallWay.none);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -119,8 +121,7 @@ Future<void> showInstallSteps(BuildContext context) {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Semantics(
-                header: true,
-                child: Text(texts.title, style: AppText.section)),
+                header: true, child: Text(texts.title, style: AppText.section)),
             const SizedBox(height: 8),
             Text(texts.why, style: AppText.label),
             const SizedBox(height: 16),
@@ -217,8 +218,7 @@ class InstallHintCard extends StatelessWidget {
                     foregroundColor: AppColors.navy,
                     minimumSize: const Size(48, 48),
                     textStyle: const TextStyle(
-                        fontFamily: AppText.body,
-                        fontWeight: FontWeight.w700)),
+                        fontFamily: AppText.body, fontWeight: FontWeight.w700)),
                 child: Text(install.canPrompt ? 'Install' : 'Show me how'),
               ),
             ],

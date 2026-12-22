@@ -19,7 +19,8 @@ web only for now. The App Store tasks in the plan are on hold (decision W.5).
 - Accounts are optional (decision D8). You sign in with a code sent by email,
   without a password. When you are signed in, Supabase (Frankfurt) keeps a copy
   of the basket, saved carts, scan history, and country.
-- GoatCounter counts visits to the live site without cookies.
+- GoatCounter counts visits to the live site without cookies, and counts
+  actions in the app by name only (see "Promoting EcoBasket").
 - Product data comes from Open Food Facts under the Open Database License
   (ODbL). The app credits it.
 
@@ -76,6 +77,43 @@ A push to `project-cleanup` or `main` that changes `mobile/` publishes the live
 site. The workflow in `.github/workflows/pages.yml` runs the tests, builds the
 web app, and deploys it to GitHub Pages. It reads the Supabase values from the
 repository variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
+
+## Promoting EcoBasket
+
+GoatCounter (https://ecobasket.goatcounter.com) shows where test users come
+from and what they do. It keeps no IP addresses and sets no cookies.
+
+Give each place you share the app its own link with `utm_campaign`. The name
+then appears under Campaigns in the dashboard. `utm_source` is optional.
+
+```text
+https://ecobasket.acreative.at/?utm_campaign=friends
+https://ecobasket.acreative.at/?utm_campaign=linkedin&utm_source=post
+https://ecobasket.acreative.at/?utm_campaign=flyer-dec
+```
+
+Use short names with lowercase letters and dashes, and never put a name or an
+email address in a link. If a campaign does not show up, check the "Campaign
+parameters" setting in the GoatCounter site settings.
+
+The app also counts these actions as events, by name only, never with a
+barcode, product name, search words, or email address:
+
+| Event | When |
+| --- | --- |
+| `scan` | A barcode is looked up in the scanner, by camera or typed |
+| `product-found` | The scanner found the product |
+| `product-not-found` | The product isn't in Open Food Facts |
+| `add-to-basket` | "Add to basket" on a product page |
+| `save-cart` | The basket is saved as a cart |
+| `search` | The first search after opening Search |
+| `sorting-guide` | The sorting guide opens |
+| `install` | The Install button is pressed |
+| `sign-in` | A sign-in code is accepted |
+
+Read them as a funnel: visits, then `scan`, `product-found`, `add-to-basket`,
+`save-cart`. The code is in `mobile/lib/services/visit_counter.dart`.
+GoatCounter sends nothing from `localhost`.
 
 ## Project layout
 

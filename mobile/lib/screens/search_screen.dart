@@ -8,6 +8,7 @@ import '../models/product.dart';
 import '../services/basket_store.dart';
 import '../services/open_food_facts_service.dart';
 import '../services/word_suggestions.dart';
+import '../services/visit_counter.dart';
 import '../theme/app_theme.dart';
 import '../widgets/basket_counter.dart';
 import '../widgets/empty_state.dart';
@@ -79,8 +80,18 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
+  /// Counts the first search after Search opens, not every letter typed.
+  bool _searchCounted = false;
+
+  void _countSearch() {
+    if (_searchCounted) return;
+    _searchCounted = true;
+    VisitCounter.count(VisitEvent.search);
+  }
+
   Future<void> _searchWhileTyping(String text) async {
     final turn = _turn;
+    _countSearch();
     List<SearchHit>? hits;
     try {
       hits = await _service.searchWhileTyping(text, country: _country);
@@ -101,6 +112,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _timer?.cancel();
     _typed = text;
     final turn = ++_turn;
+    _countSearch();
     setState(() {
       _searching = true;
       _pressSearch = false;

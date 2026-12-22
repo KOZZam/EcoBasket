@@ -16,8 +16,9 @@
 -- - sync_push(changes): writes a device's changes in one request and decides
 --   conflicts (see sync_resolve). It also folds the carts of past years into
 --   one total per year and deletes the scans of past years.
--- - sync_clear(): "Clear my data". Marks every row of the person as deleted
---   and removes their rows from user_state and saved_carts.
+-- - sync_clear(seen, age, device): "Clear my data". Marks the rows that were
+--   there when the person pressed it as deleted, and removes their rows from
+--   user_state and saved_carts.
 -- - Triggers on user_state and saved_carts, so changes from an older app
 --   version reach sync_entries.
 -- - A one-time copy of user_state and saved_carts into sync_entries.
@@ -38,6 +39,13 @@ create table if not exists public.sync_entries (
   -- The item as the app stores it; null once deleted.
   value jsonb,
   rev bigint not null,
+  -- The device whose change sync_push or sync_clear stored last; null when
+  -- the server or an older app version wrote the row.
+  writer text,
+  -- Set only while the row is empty because sync_archive emptied it, and not
+  -- because a person deleted it: {} for a scan, and for a cart the year and
+  -- the grades it added to that year's total.
+  folded jsonb,
   updated_at timestamptz not null default now(),
   primary key (user_id, kind, key)
 );
@@ -74,6 +82,10 @@ begin
     perform pg_advisory_xact_lock(hashtextextended(new.user_id::text, 0));
   end if;
   new.rev := nextval('public.sync_rev');
+  -- A row with a value was not emptied by sync_archive.
+  if new.value is not null then
+    new.folded := null;
+  end if;
   new.updated_at := now();
   return new;
 end;
@@ -163,19 +175,22 @@ $$;
 
 -- The value to keep when a device changed a row without knowing the row's
 -- latest value. The app has the same rule in lib/services/sync_rules.dart.
--- - A deletion wins.
+-- - A deletion wins. sync_archive's emptying is not one (current_folded): a
+--   scan wins over it.
 -- - Basket: the higher quantity wins.
 -- - Scan: the newer scan wins.
 -- - Country: the change that reaches the server last wins.
 -- - Cart and year: they don't change once written, so the stored one stays.
 create or replace function public.sync_resolve(
-  entry_kind text, current_value jsonb, incoming jsonb)
+  entry_kind text, current_value jsonb, incoming jsonb,
+  current_folded boolean)
 returns jsonb
 language sql
 immutable
 set search_path = ''
 as $$
   select case
+    when entry_kind = 'scan' and current_folded then incoming
     when current_value is null or incoming is null then null
     when entry_kind = 'basket' then
       case when public.sync_quantity(incoming)
@@ -214,12 +229,47 @@ begin
     values (p_owner, p_kind, p_key, p_value);
     return;
   end if;
-  merged := public.sync_resolve(p_kind, cur.value, p_value);
+  merged := public.sync_resolve(
+    p_kind, cur.value, p_value, cur.folded is not null);
   if merged is distinct from cur.value then
-    update public.sync_entries e set value = merged
+    update public.sync_entries e set value = merged, writer = null
     where e.user_id = p_owner and e.kind = p_kind and e.key = p_key;
   end if;
 end;
+$$;
+
+-- The products of a cart by grade, as a year's total keeps them.
+create or replace function public.sync_grades(items jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(jsonb_object_agg(grade, total), '{}'::jsonb)
+  from (
+    select coalesce(item -> 'product' ->> 'green_score', 'unknown') as grade,
+      sum(public.sync_quantity(item)) as total
+    from jsonb_array_elements(
+      case when jsonb_typeof(items) = 'array'
+        then items else '[]'::jsonb end) as i(item)
+    group by 1
+  ) as sums;
+$$;
+
+-- A year total less a cart's grades: {"a": 3} - {"a": 3} leaves {}.
+create or replace function public.sync_subtract_grades(a jsonb, b jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(
+    jsonb_object_agg(grade, total) filter (where total > 0), '{}'::jsonb)
+  from (
+    select key as grade,
+      value::numeric - coalesce((b ->> key)::numeric, 0) as total
+    from jsonb_each_text(coalesce(a, '{}'::jsonb))
+  ) as rest;
 $$;
 
 -- Once a year is over: each readable cart of that year is added to the
@@ -243,7 +293,8 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
 
-  update public.sync_entries e set value = null
+  update public.sync_entries e
+  set value = null, writer = null, folded = '{}'::jsonb
   where e.user_id = me and e.kind = 'scan' and e.value is not null
     and public.sync_year(e.value ->> 'scanned_at') < this_year;
 
@@ -275,10 +326,13 @@ begin
     values (me, 'year', t.year::text, jsonb_build_object('grades', t.grades))
     on conflict (user_id, kind, key) do update
       set value = jsonb_build_object('grades', public.sync_add_grades(
-        s.value -> 'grades', excluded.value -> 'grades'));
+        s.value -> 'grades', excluded.value -> 'grades')), writer = null;
   end loop;
 
-  update public.sync_entries e set value = null
+  update public.sync_entries e
+  set value = null, writer = null, folded = jsonb_build_object(
+    'year', public.sync_year(e.value ->> 'saved_at'),
+    'grades', public.sync_grades(e.value -> 'items'))
   where e.user_id = me and e.kind = 'cart'
     and public.sync_cart_readable(e.value)
     and public.sync_year(e.value ->> 'saved_at') < this_year;
@@ -287,11 +341,14 @@ $$;
 
 -- A device's changes, in one request:
 -- [{"kind": "basket", "key": "4000001", "value": {...} or null,
---   "base": the rev the device last saw for this row, or null}]
+--   "base": the rev the device last saw for this row, or null,
+--   "device": the device's random id}]
 --
 -- When base is the row's current rev, the device saw the latest value and its
--- change replaces it. Otherwise sync_resolve decides. A deleted cart stays
--- deleted. Returns the stored rows for the changed keys, with their revs.
+-- change replaces it. The same when the device wrote the row last: it may
+-- never have got the answer to that write. Otherwise sync_resolve decides. A
+-- deleted cart stays deleted. A cart deleted after sync_archive folded it is
+-- taken out of its year's total. Returns the stored rows for the changed keys, with their revs.
 -- With no changes, it only folds past years (see sync_archive).
 create or replace function public.sync_push(changes jsonb)
 returns jsonb
@@ -303,6 +360,7 @@ declare
   c jsonb;
   incoming jsonb;
   cur public.sync_entries;
+  sender text;
   answer jsonb;
 begin
   if me is null then
@@ -311,18 +369,32 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
   for c in select x.value from jsonb_array_elements(changes) as x loop
     incoming := nullif(c -> 'value', 'null'::jsonb);
+    sender := c ->> 'device';
     select * into cur from public.sync_entries e
     where e.user_id = me and e.kind = c ->> 'kind' and e.key = c ->> 'key';
     if not found then
-      insert into public.sync_entries (user_id, kind, key, value)
-      values (me, c ->> 'kind', c ->> 'key', incoming);
+      insert into public.sync_entries (user_id, kind, key, value, writer)
+      values (me, c ->> 'kind', c ->> 'key', incoming, sender);
+    elsif incoming is null and cur.folded is not null then
+      -- A person deletes a row that sync_archive had emptied.
+      if cur.kind = 'cart' then
+        update public.sync_entries e
+        set value = jsonb_build_object('grades', public.sync_subtract_grades(
+          e.value -> 'grades', cur.folded -> 'grades')), writer = null
+        where e.user_id = me and e.kind = 'year'
+          and e.key = cur.folded ->> 'year' and e.value is not null;
+      end if;
+      update public.sync_entries e set folded = null, writer = sender
+      where e.user_id = me and e.kind = cur.kind and e.key = cur.key;
     else
-      if cur.rev is distinct from (c ->> 'base')::bigint
+      if (cur.rev is distinct from (c ->> 'base')::bigint
+            and not coalesce(cur.writer = sender, false))
           or (cur.kind = 'cart' and cur.value is null) then
-        incoming := public.sync_resolve(cur.kind, cur.value, incoming);
+        incoming := public.sync_resolve(
+          cur.kind, cur.value, incoming, cur.folded is not null);
       end if;
       if incoming is distinct from cur.value then
-        update public.sync_entries e set value = incoming
+        update public.sync_entries e set value = incoming, writer = sender
         where e.user_id = me and e.kind = cur.kind and e.key = cur.key;
       end if;
     end if;
@@ -331,7 +403,8 @@ begin
   perform public.sync_archive();
 
   select coalesce(jsonb_agg(jsonb_build_object(
-      'kind', e.kind, 'key', e.key, 'value', e.value, 'rev', e.rev)),
+      'kind', e.kind, 'key', e.key, 'value', e.value, 'rev', e.rev,
+      'writer', e.writer, 'folded', e.folded)),
     '[]'::jsonb)
   into answer
   from public.sync_entries e
@@ -343,37 +416,56 @@ begin
 end;
 $$;
 
--- "Clear my data": removes the signed-in person's rows from user_state and
--- saved_carts, and marks every row of theirs in sync_entries as deleted, rows
--- this app version can't read included. Each of those gets a new rev, so
--- every device learns of it. Returns the sync_entries rows.
-create or replace function public.sync_clear()
+-- "Clear my data": marks the rows that were there when the person pressed it
+-- as deleted, rows this app version can't read included, and removes the
+-- person's rows from user_state and saved_carts. It may arrive late, or twice
+-- after a lost answer, so what another device saved after the press stays.
+-- A row was there when:
+-- - its rev is at most the highest one the device had seen (seen), or
+-- - it was last written before the press, age seconds ago, or
+-- - the device itself wrote it last. The app sends no changes while its clear
+--   is pending, so a repeated clear finds nothing newer of its own.
+-- Year totals are always cleared: they hold carts saved before the press.
+-- Each cleared row gets a new rev, so every device learns of it. Returns the
+-- cleared sync_entries rows.
+create or replace function public.sync_clear(
+  seen bigint default null, age double precision default 0,
+  device text default null)
 returns jsonb
 language plpgsql
 set search_path = ''
 as $$
 declare
   me uuid := auth.uid();
+  pressed timestamptz := now() - make_interval(secs => greatest(age, 0));
   answer jsonb;
 begin
   if me is null then
     raise exception 'not signed in';
   end if;
   perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
-  -- Before the update below: deleting a cart fires saved_carts_deleted, which
-  -- gives its row a new rev.
   delete from public.user_state s where s.user_id = me;
-  delete from public.saved_carts c where c.user_id = me;
   with cleared as (
-    update public.sync_entries e set value = null
+    update public.sync_entries e
+    set value = null, folded = null, writer = device
     where e.user_id = me
-    returning e.kind, e.key, e.rev
+      and (e.kind = 'year' or e.rev <= seen or e.updated_at <= pressed
+        or e.writer = device)
+    returning e.kind, e.key, e.rev, e.writer
   )
   select coalesce(jsonb_agg(jsonb_build_object(
-      'kind', c.kind, 'key', c.key, 'value', null, 'rev', c.rev)),
+      'kind', c.kind, 'key', c.key, 'value', null, 'rev', c.rev,
+      'writer', c.writer, 'folded', null)),
     '[]'::jsonb)
   into answer
   from cleared c;
+  -- After the update: saved_carts_deleted leaves the emptied rows alone, and
+  -- a cart saved after the press keeps its row in both tables.
+  delete from public.saved_carts c
+  where c.user_id = me and not exists (
+    select 1 from public.sync_entries e
+    where e.user_id = me and e.kind = 'cart' and e.key = c.id
+      and e.value is not null);
   return answer;
 end;
 $$;
@@ -483,8 +575,9 @@ set search_path = ''
 as $$
 begin
   perform pg_advisory_xact_lock(hashtextextended(old.user_id::text, 0));
-  update public.sync_entries e set value = null
-  where e.user_id = old.user_id and e.kind = 'cart' and e.key = old.id;
+  update public.sync_entries e set value = null, writer = null
+  where e.user_id = old.user_id and e.kind = 'cart' and e.key = old.id
+    and e.value is not null;
   return null;
 end;
 $$;
@@ -500,11 +593,13 @@ revoke all on function
   public.sync_quantity(jsonb),
   public.sync_cart_readable(jsonb),
   public.sync_add_grades(jsonb, jsonb),
-  public.sync_resolve(text, jsonb, jsonb),
+  public.sync_grades(jsonb),
+  public.sync_subtract_grades(jsonb, jsonb),
+  public.sync_resolve(text, jsonb, jsonb, boolean),
   public.sync_merge(uuid, text, text, jsonb),
   public.sync_archive(),
   public.sync_push(jsonb),
-  public.sync_clear(),
+  public.sync_clear(bigint, double precision, text),
   public.user_state_to_sync(),
   public.saved_carts_to_sync(),
   public.saved_carts_deleted()
@@ -515,11 +610,13 @@ grant execute on function
   public.sync_quantity(jsonb),
   public.sync_cart_readable(jsonb),
   public.sync_add_grades(jsonb, jsonb),
-  public.sync_resolve(text, jsonb, jsonb),
+  public.sync_grades(jsonb),
+  public.sync_subtract_grades(jsonb, jsonb),
+  public.sync_resolve(text, jsonb, jsonb, boolean),
   public.sync_merge(uuid, text, text, jsonb),
   public.sync_archive(),
   public.sync_push(jsonb),
-  public.sync_clear(),
+  public.sync_clear(bigint, double precision, text),
   public.user_state_to_sync(),
   public.saved_carts_to_sync(),
   public.saved_carts_deleted()

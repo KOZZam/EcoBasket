@@ -106,8 +106,12 @@ class HomeTab extends StatelessWidget {
                     empty
                         ? 'Scan products, add them to your basket and save it '
                             'after shopping. Here you\'ll see how many of them '
-                            'were good choices.'
-                        : 'Good choices (rated A or B) in the baskets you saved:',
+                            'were good choices: products with a Green-Score of '
+                            'A+, A or B, which have a low impact on the '
+                            'environment.'
+                        : 'Good choices are products with a Green-Score of A+, '
+                            'A or B. Their share in the baskets you saved '
+                            '(products that are not rated are left out):',
                     style: AppText.label,
                   ),
                 ),

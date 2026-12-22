@@ -57,6 +57,7 @@ Thought experiment: launch as a web app at a subdomain of acreative.at instead o
 - [ ] **W.12 About the project:** a collapsible section in Settings and beside the app on a computer, naming both creators with their LinkedIn pages and the contact email.
 - [ ] **W.13 Count actions for test users:** GoatCounter counts nine actions by name only (`scan`, `product-found`, `product-not-found`, `add-to-basket`, `save-cart`, `search`, `sorting-guide`, `install`, `sign-in`), never a barcode, product, search words or email. Campaign links with `?utm_campaign=` need no change to the script (GoatCounter help, read 22 Dec 2026). README has "Promoting EcoBasket"; privacy policy section 3 updated 22 Dec 2026 (adviser to review).
   - Check: `flutter test` (visit_counter_test.dart), and in the built site with GoatCounter stubbed, eight of the nine events reached `window.goatcounter.count` (sign-in by test only); nothing breaks without GoatCounter. Passed 22 Dec 2026. Still to see: the events in the dashboard after publishing (You approve the publish).
+  - 22 December 2026: Home now says what a good choice is: a Green-Score of A+, A or B, with products that are not rated left out of the share. Check: `flutter test` (widget_test.dart), and both texts seen at phone size.
 
 ## Phase 0: Prepare
 

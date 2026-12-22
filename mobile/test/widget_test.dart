@@ -39,6 +39,21 @@ void main() {
     expect(find.textContaining('CO₂'), findsNothing);
   });
 
+  testWidgets('Home says what a good choice is, before and after saving',
+      (tester) async {
+    useIPhoneScreen(tester);
+    await tester.pumpWidget(EcoBasketApp(store: store));
+    expect(find.textContaining('Green-Score of A+, A or B'), findsOneWidget);
+
+    await store.add(
+        const Product(barcode: '1', name: 'Oat', greenScore: GreenScore.b));
+    await store.saveCart();
+    await tester.pumpWidget(EcoBasketApp(store: store));
+    await tester.pump();
+    expect(find.textContaining('Green-Score of A+, A or B'), findsOneWidget);
+    expect(find.textContaining('not rated are left out'), findsOneWidget);
+  });
+
   testWidgets('adding a product shows it in the basket with its score',
       (tester) async {
     useIPhoneScreen(tester);

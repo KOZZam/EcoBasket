@@ -101,6 +101,43 @@ class BasketSummary {
     return BasketSummary._(Map.unmodifiable(byGrade), notRated);
   }
 
+  /// From counts per grade code, as a past year's total keeps them:
+  /// {"a": 3, "unknown": 1}. See [gradeCounts].
+  factory BasketSummary.ofGrades(Map<String, num> counts) {
+    final byGrade = {
+      for (final g in GreenScore.values)
+        if (g.isRated) g: 0,
+    };
+    var notRated = 0;
+    for (final MapEntry(:key, :value) in counts.entries) {
+      final grade = GreenScore.parse(key);
+      if (grade.isRated) {
+        byGrade[grade] = byGrade[grade]! + value.toInt();
+      } else {
+        notRated += value.toInt();
+      }
+    }
+    return BasketSummary._(Map.unmodifiable(byGrade), notRated);
+  }
+
+  /// How many products of each grade code [items] hold, by quantity. What a
+  /// past year's total keeps of its carts.
+  static Map<String, int> gradeCounts(Iterable<BasketItem> items) {
+    final counts = <String, int>{};
+    for (final item in items) {
+      final code = item.product.greenScore.code;
+      counts[code] = (counts[code] ?? 0) + item.quantity;
+    }
+    return counts;
+  }
+
+  BasketSummary operator +(BasketSummary other) => BasketSummary._(
+      Map.unmodifiable({
+        for (final MapEntry(:key, :value) in byGrade.entries)
+          key: value + other.byGrade[key]!,
+      }),
+      notRated + other.notRated);
+
   int get rated => byGrade.values.fold(0, (a, b) => a + b);
 
   int get goodChoices => byGrade.entries
@@ -118,6 +155,9 @@ class BasketSummary {
 
 /// The Home screen figures: share of A and B choices this month, this year
 /// and since the first saved basket (Figma 3, "Your foodprint").
+///
+/// The carts of past years are replaced by one total per year
+/// ([BasketStore.yearTotals]), which count towards "since the start".
 class ChoiceStats {
   final BasketSummary thisMonth;
   final BasketSummary thisYear;
@@ -125,15 +165,19 @@ class ChoiceStats {
 
   const ChoiceStats(this.thisMonth, this.thisYear, this.allTime);
 
-  factory ChoiceStats.of(Iterable<SavedCart> carts, {DateTime? now}) {
+  factory ChoiceStats.of(Iterable<SavedCart> carts,
+      {DateTime? now, Map<int, BasketSummary> yearTotals = const {}}) {
     final today = now ?? DateTime.now();
     Iterable<BasketItem> itemsWhere(bool Function(DateTime) test) =>
         carts.where((c) => test(c.savedAt)).expand((c) => c.items);
+    final empty = BasketSummary.of(const []);
     return ChoiceStats(
       BasketSummary.of(
           itemsWhere((d) => d.year == today.year && d.month == today.month)),
-      BasketSummary.of(itemsWhere((d) => d.year == today.year)),
-      BasketSummary.of(carts.expand((c) => c.items)),
+      BasketSummary.of(itemsWhere((d) => d.year == today.year)) +
+          (yearTotals[today.year] ?? empty),
+      yearTotals.values.fold(
+          BasketSummary.of(carts.expand((c) => c.items)), (a, b) => a + b),
     );
   }
 }

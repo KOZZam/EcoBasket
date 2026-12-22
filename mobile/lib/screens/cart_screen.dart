@@ -21,7 +21,19 @@ class CartScreen extends StatelessWidget {
       builder: (_) => const _ShopNameDialog(),
     );
     if (shopName == null) return; // cancelled
-    final cart = await store.saveCart(shopName: shopName);
+    final SavedCart? saved;
+    try {
+      saved = await store.saveCart(shopName: shopName);
+    } on StorageFull {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('The cart couldn\'t be saved: your browser\'s '
+                'storage for EcoBasket is full. Your basket is kept. Delete '
+                'some saved carts and try again.')));
+      }
+      return;
+    }
+    final cart = saved;
     if (cart == null || !context.mounted) return;
     Navigator.pushReplacement(
       context,

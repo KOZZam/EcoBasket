@@ -193,23 +193,16 @@ class AccountService extends ChangeNotifier {
         await _store.setOwner(email);
       }
       // Before any fetch, and only once the rows here are this person's.
-      if (_store.clearPending) {
-        final cleared = await backend.clearAccount();
+      if (_store.clearScope case final scope?) {
+        final cleared = await backend.clearAccount(scope);
         if (session != _session) return;
         await (_applying = _store.applyCleared(cleared));
         if (session != _session) return;
       }
-      if (_needsPull) {
+      final fetch = _needsPull;
+      if (fetch) {
         if (!await _pull(backend, session)) return;
         _needsPull = false;
-        final today = now();
-        if (_store.shouldAskArchive(today)) {
-          // Folds the past years' carts and scans in the account.
-          await backend.pushChanges(const []);
-          if (session != _session) return;
-          await _store.markArchiveAsked(today);
-          if (!await _pull(backend, session)) return;
-        }
       }
       // Cleared during this round: the next one clears the account before it
       // sends anything.
@@ -224,10 +217,25 @@ class AccountService extends ChangeNotifier {
         final differed = await applied;
         if (session != _session) return;
         // The server kept other values, so fetch what else changed with
-        // them, such as a past year's total.
-        if (differed && !await _pull(backend, session)) return;
+        // them, such as a past year's total. Deleting a cart that the server
+        // had folded changes that total too.
+        final deletedCart =
+            changes.any((c) => c.kind == SyncKind.cart && c.value == null);
+        if ((differed || deletedCart) && !await _pull(backend, session)) {
+          return;
+        }
         // Changed again meanwhile.
         if (_store.hasPendingChanges) _again = true;
+      }
+      // Only after the changes here were sent: a cart deleted here must not
+      // be counted in its year's total.
+      final today = now();
+      if (fetch && !_store.clearPending && _store.shouldAskArchive(today)) {
+        // Folds the past years' carts and scans in the account.
+        await backend.pushChanges(const []);
+        if (session != _session) return;
+        await _store.markArchiveAsked(today);
+        if (!await _pull(backend, session)) return;
       }
       _nextRetry = null;
       _setStatus(SyncStatus.synced);

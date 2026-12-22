@@ -9,7 +9,8 @@ enum SyncKind { basket, scan, cart, country, year }
 /// One row of the account: a basket item, a scan, a saved cart, the country
 /// or a past year's total.
 class SyncEntry {
-  const SyncEntry(this.kind, this.key, this.value, this.rev);
+  const SyncEntry(this.kind, this.key, this.value, this.rev,
+      {this.writer, this.folded = false});
 
   final SyncKind kind;
 
@@ -23,6 +24,14 @@ class SyncEntry {
   /// Given by the server on every write; higher is newer.
   final int rev;
 
+  /// The device whose change the server stored last, or null when the server
+  /// or an older app version wrote the row.
+  final String? writer;
+
+  /// True while the row is empty because the year-end clearing emptied it,
+  /// and not because a person deleted it.
+  final bool folded;
+
   /// [kind] and [key] in one string, such as "basket:4000001".
   String get id => idOf(kind, key);
 
@@ -31,7 +40,7 @@ class SyncEntry {
 
 /// A change this device sends.
 class SyncChange {
-  const SyncChange(this.kind, this.key, this.value, this.base);
+  const SyncChange(this.kind, this.key, this.value, this.base, {this.device});
 
   final SyncKind kind;
   final String key;
@@ -42,10 +51,36 @@ class SyncChange {
   /// The rev of the row this device last saw, or null if it saw none.
   final int? base;
 
+  /// This device's id. The server takes a change to a row that this device
+  /// wrote last as made on the latest value, also when the device never got
+  /// the answer to that write.
+  final String? device;
+
   String get id => SyncEntry.idOf(kind, key);
 
-  Map<String, dynamic> toJson() =>
-      {'kind': kind.name, 'key': key, 'value': value, 'base': base};
+  Map<String, dynamic> toJson() => {
+        'kind': kind.name,
+        'key': key,
+        'value': value,
+        'base': base,
+        'device': device,
+      };
+}
+
+/// What "Clear my data" removes from the account: what was there when the
+/// person pressed it, as sync_clear in supabase/sync-v2.sql reads it.
+class ClearScope {
+  const ClearScope(
+      {required this.seen, required this.age, required this.device});
+
+  /// The highest rev this device had seen.
+  final int seen;
+
+  /// How long ago the person pressed it. An age, so the server's clock dates
+  /// the press, and a wrong device clock setting doesn't matter.
+  final Duration age;
+
+  final String device;
 }
 
 /// One page of rows from the server.
@@ -63,13 +98,16 @@ class SyncPage {
 /// The value to keep when [incoming] was written without knowing [current],
 /// as sync_resolve in supabase/sync-v2.sql decides it:
 ///
-/// - A deletion (null) wins.
+/// - A deletion (null) wins. The year-end clearing is not one: a scan wins
+///   over a row that is empty because of it ([folded]).
 /// - Basket: the higher quantity wins (decided by the person, 22 Dec 2026).
 /// - Scan: the newer scan wins.
 /// - Country: [incoming] wins; it reaches the server last.
 /// - Cart and year: they don't change once written, so [current] stays.
 Map<String, dynamic>? resolveConcurrent(SyncKind kind,
-    Map<String, dynamic>? current, Map<String, dynamic>? incoming) {
+    Map<String, dynamic>? current, Map<String, dynamic>? incoming,
+    {bool folded = false}) {
+  if (folded && kind == SyncKind.scan) return incoming;
   if (current == null || incoming == null) return null;
   switch (kind) {
     case SyncKind.basket:

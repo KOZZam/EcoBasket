@@ -12,10 +12,24 @@ class SyncTable {
 
   static int _rev = 0;
 
+  /// When each row was last written (updated_at).
+  final _writtenAt = <String, DateTime>{};
+
+  /// What the year-end clearing removed from each row it emptied (folded).
+  final _folded = <String, ({int year, Map<String, num> grades})>{};
+
   /// Writes a row as the server does: with the next rev.
-  void write(SyncKind kind, String key, Map<String, dynamic>? value) {
-    final e = SyncEntry(kind, key, value, ++_rev);
+  void write(SyncKind kind, String key, Map<String, dynamic>? value,
+      {String? writer, ({int year, Map<String, num> grades})? folded}) {
+    final e = SyncEntry(kind, key, value, ++_rev,
+        writer: writer, folded: folded != null);
     rows[e.id] = e;
+    _writtenAt[e.id] = DateTime.now();
+    if (folded == null) {
+      _folded.remove(e.id);
+    } else {
+      _folded[e.id] = folded;
+    }
   }
 
   /// GET sync_entries?rev=gt.[since]&order=rev.asc&limit=[limit].
@@ -30,15 +44,25 @@ class SyncTable {
     for (final c in changes) {
       final cur = rows[c.id];
       if (cur == null) {
-        write(c.kind, c.key, c.value);
+        write(c.kind, c.key, c.value, writer: c.device);
         continue;
       }
       var value = c.value;
-      if (cur.rev != c.base ||
-          (cur.kind == SyncKind.cart && cur.value == null)) {
-        value = resolveConcurrent(cur.kind, cur.value, value);
+      // A person deletes a row that the year-end clearing had emptied.
+      if (value == null && cur.folded) {
+        if (cur.kind == SyncKind.cart) _takeFromTotal(_folded[cur.id]!);
+        write(c.kind, c.key, null, writer: c.device);
+        continue;
       }
-      if (!sameJson(value, cur.value)) write(c.kind, c.key, value);
+      final ownRow = cur.writer != null && cur.writer == c.device;
+      if ((cur.rev != c.base && !ownRow) ||
+          (cur.kind == SyncKind.cart && cur.value == null)) {
+        value =
+            resolveConcurrent(cur.kind, cur.value, value, folded: cur.folded);
+      }
+      if (!sameJson(value, cur.value)) {
+        write(c.kind, c.key, value, writer: c.device);
+      }
     }
     archive();
     final ids = {for (final c in changes) c.id};
@@ -48,12 +72,36 @@ class SyncTable {
     ];
   }
 
-  /// sync_clear(): every row is marked deleted, with a new rev.
-  List<SyncEntry> clear() {
-    for (final e in rows.values.toList()) {
-      write(e.kind, e.key, null);
+  /// sync_clear(seen, age, device): every row that was there when the person
+  /// pressed "Clear my data" is marked deleted, with a new rev.
+  List<SyncEntry> clear(ClearScope scope) {
+    final pressed = DateTime.now().subtract(scope.age);
+    final ids = [
+      for (final e in rows.values)
+        if (e.kind == SyncKind.year ||
+            e.rev <= scope.seen ||
+            !_writtenAt[e.id]!.isAfter(pressed) ||
+            e.writer == scope.device)
+          e.id
+    ];
+    for (final id in ids) {
+      write(rows[id]!.kind, rows[id]!.key, null, writer: scope.device);
     }
-    return rows.values.toList();
+    return [for (final id in ids) rows[id]!];
+  }
+
+  /// sync_subtract_grades on the year's total.
+  void _takeFromTotal(({int year, Map<String, num> grades}) cart) {
+    final total = rows[SyncEntry.idOf(SyncKind.year, '${cart.year}')]
+        ?.value?['grades'] as Map?;
+    if (total == null) return;
+    write(SyncKind.year, '${cart.year}', {
+      'grades': {
+        for (final MapEntry(:key, :value) in total.entries)
+          if ((value as num) - (cart.grades[key] ?? 0) > 0)
+            key as String: value - (cart.grades[key] ?? 0),
+      }
+    });
   }
 
   /// sync_archive().
@@ -64,24 +112,27 @@ class SyncTable {
       if (e.kind == SyncKind.scan &&
           e.value != null &&
           (yearOf(e.value!['scanned_at']) ?? year) < year) {
-        write(e.kind, e.key, null);
+        write(e.kind, e.key, null,
+            folded: (year: yearOf(e.value!['scanned_at'])!, grades: const {}));
       }
     }
     final totals = <int, Map<String, num>>{};
-    final folded = <SyncEntry>[];
+    final folded = <(SyncEntry, int, Map<String, num>)>[];
     for (final e in rows.values) {
       final cartYear = yearOf(e.value?['saved_at']);
       if (e.kind != SyncKind.cart || cartYear == null || cartYear >= year) {
         continue;
       }
       if (!_readable(e.value!)) continue;
-      folded.add(e);
+      final own = <String, num>{};
+      folded.add((e, cartYear, own));
       final t = totals.putIfAbsent(cartYear, () => {});
       for (final i in e.value!['items'] as List) {
         final grade =
             ((i as Map)['product'] as Map)['green_score'] as String? ??
                 'unknown';
         t[grade] = (t[grade] ?? 0) + quantityOf(i.cast());
+        own[grade] = (own[grade] ?? 0) + quantityOf(i.cast());
       }
     }
     for (final MapEntry(key: y, value: grades) in totals.entries) {
@@ -97,8 +148,8 @@ class SyncTable {
       }
       write(SyncKind.year, '$y', {'grades': sum});
     }
-    for (final e in folded) {
-      write(e.kind, e.key, null);
+    for (final (e, cartYear, grades) in folded) {
+      write(e.kind, e.key, null, folded: (year: cartYear, grades: grades));
     }
   }
 
@@ -113,7 +164,8 @@ class SyncTable {
   void _merge(SyncKind kind, String key, Map<String, dynamic> value) {
     final cur = rows[SyncEntry.idOf(kind, key)];
     if (cur == null) return write(kind, key, value);
-    final merged = resolveConcurrent(kind, cur.value, value);
+    final merged =
+        resolveConcurrent(kind, cur.value, value, folded: cur.folded);
     if (!sameJson(merged, cur.value)) write(kind, key, merged);
   }
 

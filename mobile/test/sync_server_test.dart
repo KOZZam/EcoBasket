@@ -44,8 +44,14 @@ class Server {
         '${part({'sub': user, 'exp': 4102444800})}.c2ln';
   }
 
-  static Map<String, dynamic> _row(SyncEntry e) =>
-      {'kind': e.kind.name, 'key': e.key, 'value': e.value, 'rev': e.rev};
+  static Map<String, dynamic> _row(SyncEntry e) => {
+        'kind': e.kind.name,
+        'key': e.key,
+        'value': e.value,
+        'rev': e.rev,
+        'writer': e.writer,
+        'folded': e.folded ? <String, dynamic>{} : null,
+      };
 
   Future<http.Response> handle(http.Request r) async {
     if (offline) throw http.ClientException('offline', r.url);
@@ -86,7 +92,12 @@ class Server {
       answer = json(
           [for (final e in mine.since(since, min(limit, maxRows))) _row(e)]);
     } else if (r.method == 'POST' && name == 'sync_clear') {
-      answer = json([for (final e in mine.clear()) _row(e)]);
+      final p = jsonDecode(r.body) as Map;
+      final scope = ClearScope(
+          seen: p['seen'] as int,
+          age: Duration(microseconds: ((p['age'] as num) * 1e6).round()),
+          device: p['device'] as String);
+      answer = json([for (final e in mine.clear(scope)) _row(e)]);
     } else if (r.method == 'POST' && name == 'sync_push') {
       final changes = [
         for (final c in (jsonDecode(r.body) as Map)['changes'] as List)
@@ -94,7 +105,8 @@ class Server {
               SyncKind.values.byName((c as Map)['kind'] as String),
               c['key'] as String,
               c['value'] as Map<String, dynamic>?,
-              c['base'] as int?)
+              c['base'] as int?,
+              device: c['device'] as String?)
       ];
       answer = json([for (final e in mine.push(changes)) _row(e)]);
     } else {

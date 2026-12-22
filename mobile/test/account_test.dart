@@ -105,7 +105,8 @@ class FakeBackend implements AccountBackend {
   }
 
   @override
-  Future<List<SyncEntry>> clearAccount() async => table.clear();
+  Future<List<SyncEntry>> clearAccount(ClearScope scope) async =>
+      table.clear(scope);
 
   @override
   Future<void> deleteAccount() async {
@@ -653,9 +654,9 @@ class _FlakyBackend extends FakeBackend {
   }
 
   @override
-  Future<List<SyncEntry>> clearAccount() async {
+  Future<List<SyncEntry>> clearAccount(ClearScope scope) async {
     if (failing) throw Exception('offline');
-    return super.clearAccount();
+    return super.clearAccount(scope);
   }
 
   @override

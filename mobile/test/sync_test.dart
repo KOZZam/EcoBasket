@@ -43,9 +43,9 @@ class NetBackend extends FakeBackend {
   }
 
   @override
-  Future<List<SyncEntry>> clearAccount() async {
+  Future<List<SyncEntry>> clearAccount(ClearScope scope) async {
     _net();
-    return super.clearAccount();
+    return super.clearAccount(scope);
   }
 
   @override
@@ -68,6 +68,24 @@ const code = '123456';
 
 List<String> names(Iterable<BasketItem> items) =>
     [for (final i in items) i.product.name];
+
+/// Commits a push or a clear, then loses its answer while [lose] is true.
+class LostReplyBackend extends NetBackend {
+  bool lose = false;
+
+  T _answer<T>(T stored) {
+    if (lose) throw Exception('connection lost after the commit');
+    return stored;
+  }
+
+  @override
+  Future<List<SyncEntry>> pushChanges(List<SyncChange> changes) async =>
+      _answer(await super.pushChanges(changes));
+
+  @override
+  Future<List<SyncEntry>> clearAccount(ClearScope scope) async =>
+      _answer(await super.clearAccount(scope));
+}
 
 void main() {
   setUp(() => AccountService.pushDelay = Duration.zero);
@@ -971,5 +989,184 @@ void main() {
       expect(basket(backend.state.basket), 'Apple 3, Pear 1');
       expect(backend.carts.keys.toSet(), {'c1', 'c3', 'c4'});
     });
+  });
+
+  // ---- Review round 1 ------------------------------------------------------
+
+  List<String> scanTimes(Iterable<ScanRecord> records) =>
+      [for (final r in records) '${r.product.name} ${r.scannedAt}'];
+
+  test('scan-offline-after-new-year-survives-the-fold', () async {
+    final backend = NetBackend()..table.thisYear = 2026;
+    final store = await freshStore();
+    await (open(store, backend)..now = () => DateTime(2026, 12, 22))
+        .verifyCode(mail, code);
+    await store.add(apple);
+    await store.saveCart(now: DateTime(2026, 3, 1));
+    await store.recordScan(pear, now: DateTime(2026, 5, 1));
+    await pumpEventQueue();
+    backend.table.thisYear = 2027;
+    backend.offline = true;
+    final now = DateTime(2027, 1, 2, 10);
+    final account = open(store, backend)..now = () => now;
+    await account.start();
+    await store.recordScan(pear, now: now);
+    backend.offline = false;
+    await account.retry();
+    expect(scanTimes(store.history), ['Pear $now']);
+    expect(scanTimes(backend.state.history), ['Pear $now']);
+  });
+
+  for (final pullsFirst in [false, true]) {
+    test(
+        'scan-on-second-device-after-the-fold-survives '
+        '(${pullsFirst ? 'after a fetch' : 'before any fetch'})', () async {
+      final backend = NetBackend()..table.thisYear = 2026;
+      final storeA = await freshStore();
+      await (open(storeA, backend)..now = () => DateTime(2026, 12, 22))
+          .verifyCode(mail, code);
+      await storeA.recordScan(pear, now: DateTime(2026, 5, 1));
+      await pumpEventQueue();
+      final storeB = await freshStore();
+      final b = open(storeB, backend)..now = () => DateTime(2026, 12, 22);
+      await b.verifyCode(mail, code);
+      backend.table.thisYear = 2027;
+      final now = DateTime(2027, 1, 2, 10);
+      await (open(storeA, backend)..now = () => now).start();
+      backend.offline = pullsFirst;
+      await storeB.recordScan(pear, now: now);
+      await pumpEventQueue();
+      backend.offline = false;
+      if (pullsFirst) await b.retry();
+      await pumpEventQueue();
+      expect(scanTimes(storeB.history), ['Pear $now']);
+      expect(scanTimes(backend.state.history), ['Pear $now']);
+    });
+  }
+
+  /// A signed-in device whose push answers can be lost. The automatic retry
+  /// comes later than the person's next tap.
+  Future<(LostReplyBackend, BasketStore, AccountService)> lossy() async {
+    AccountService.retryDelay = const Duration(minutes: 5);
+    addTearDown(() => AccountService.retryDelay = const Duration(seconds: 2));
+    final backend = LostReplyBackend();
+    final store = await freshStore();
+    final account = open(store, backend);
+    await account.verifyCode(mail, code);
+    await store.add(apple);
+    await pumpEventQueue();
+    return (backend, store, account);
+  }
+
+  test('re-added-item-stays-after-lost-reply', () async {
+    final (backend, store, _) = await lossy();
+    backend.lose = true;
+    await store.remove(apple.barcode);
+    await pumpEventQueue();
+    backend.lose = false;
+    await store.add(apple);
+    await pumpEventQueue();
+    expect(names(store.basket), ['Apple']);
+    expect(names(backend.state.basket), ['Apple']);
+  });
+
+  test('lowered-quantity-stays-after-lost-reply', () async {
+    final (backend, store, _) = await lossy();
+    backend.lose = true;
+    await store.setQuantity(apple, 5);
+    await pumpEventQueue();
+    backend.lose = false;
+    await store.setQuantity(apple, 2);
+    await pumpEventQueue();
+    expect(store.basket.single.quantity, 2);
+    expect(backend.state.basket.single.quantity, 2);
+  });
+
+  test('re-added-item-stays-after-tab-closed-mid-push', () async {
+    final (backend, store, _) = await lossy();
+    backend.lose = true;
+    await store.remove(apple.barcode);
+    await pumpEventQueue();
+    backend.lose = false;
+    backend.offline = true;
+    await store.add(apple);
+    await pumpEventQueue();
+    backend.offline = false;
+    await open(store, backend).start();
+    await pumpEventQueue();
+    expect(names(store.basket), ['Apple']);
+    expect(names(backend.state.basket), ['Apple']);
+  });
+
+  for (final otherFoldsFirst in [false, true]) {
+    test(
+        'cart-deleted-offline-stays-out-of-the-year-total '
+        '(${otherFoldsFirst ? 'another device folds first' : 'one device'})',
+        () async {
+      final backend = NetBackend()..table.thisYear = 2026;
+      final store = await freshStore();
+      final account = open(store, backend)..now = () => DateTime(2026, 12, 22);
+      await account.verifyCode(mail, code);
+      await store.add(apple);
+      await store.saveCart(now: DateTime(2026, 3, 1));
+      await store.setQuantity(pear, 4);
+      await store.saveCart(now: DateTime(2026, 6, 1));
+      await pumpEventQueue();
+      backend.offline = true;
+      final pearCart = store.savedCarts
+          .firstWhere((c) => c.items.single.product.barcode == pear.barcode);
+      await store.deleteSavedCart(pearCart.id);
+      await pumpEventQueue();
+      final now = DateTime(2027, 1, 2);
+      final before = figures(store.choiceStats(now: now));
+      backend.offline = false;
+      backend.table.thisYear = 2027;
+      if (otherFoldsFirst) backend.table.push(const []);
+      await (open(store, backend)..now = () => now).start();
+      await pumpEventQueue();
+      expect(figures(store.choiceStats(now: now)), before);
+      expect(backend.table.rows['year:2026']?.value, {
+        'grades': {'a': 1}
+      });
+    });
+  }
+
+  for (final lostAnswer in [false, true]) {
+    test(
+        'late-clear-keeps-a-cart-saved-later-elsewhere '
+        '(${lostAnswer ? 'lost answer' : 'offline'})', () async {
+      final (backend, storeA, a) = await lossy();
+      await storeA.saveCart();
+      await pumpEventQueue();
+      backend.lose = lostAnswer;
+      backend.offline = !lostAnswer;
+      await a.clearData();
+      await pumpEventQueue();
+      backend.lose = false;
+      backend.offline = false;
+      final storeB = await freshStore();
+      await open(storeB, backend).verifyCode(mail, code);
+      await storeB.add(pear);
+      await storeB.saveCart();
+      await pumpEventQueue();
+      await a.retry();
+      await open(storeB, backend).start();
+      expect(storeB.savedCarts, hasLength(1));
+      expect(backend.carts, hasLength(1));
+      expect(storeA.savedCarts.single.id, storeB.savedCarts.single.id);
+    });
+  }
+
+  test('clear-removes-a-cart-this-device-has-not-fetched', () async {
+    final (backend, storeA, a) = await lossy();
+    final storeB = await freshStore();
+    await open(storeB, backend).verifyCode(mail, code);
+    await storeB.saveCart();
+    await pumpEventQueue();
+    expect(backend.carts, hasLength(1));
+    await a.clearData();
+    await pumpEventQueue();
+    expect(backend.carts, isEmpty);
+    expect(storeA.savedCarts, isEmpty);
   });
 }

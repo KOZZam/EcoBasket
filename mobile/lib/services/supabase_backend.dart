@@ -59,7 +59,7 @@ class SupabaseBackend implements AccountBackend {
   Future<SyncPage> pullChanges(int since, {required int limit}) async {
     final rows = await _client
         .from('sync_entries')
-        .select('kind,key,value,rev')
+        .select('kind,key,value,rev,writer,folded')
         .gt('rev', since)
         .order('rev', ascending: true)
         .limit(limit);
@@ -81,8 +81,12 @@ class SupabaseBackend implements AccountBackend {
   }
 
   @override
-  Future<List<SyncEntry>> clearAccount() async {
-    final rows = await _client.rpc<List<dynamic>>('sync_clear');
+  Future<List<SyncEntry>> clearAccount(ClearScope scope) async {
+    final rows = await _client.rpc<List<dynamic>>('sync_clear', params: {
+      'seen': scope.seen,
+      'age': scope.age.inMicroseconds / Duration.microsecondsPerSecond,
+      'device': scope.device,
+    });
     return [
       for (final r in rows)
         if (_entry(r as Map<String, dynamic>) case final e?) e
@@ -99,7 +103,8 @@ class SupabaseBackend implements AccountBackend {
       return null;
     }
     return SyncEntry(kind, row['key'] as String, value as Map<String, dynamic>?,
-        (row['rev'] as num).toInt());
+        (row['rev'] as num).toInt(),
+        writer: row['writer'] as String?, folded: row['folded'] != null);
   }
 
   /// Turns Supabase's errors into short messages.

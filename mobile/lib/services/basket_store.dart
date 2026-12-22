@@ -30,7 +30,13 @@ class BasketStore extends ChangeNotifier {
     _history = _readList(_historyKey, ScanRecord.fromJson,
         (e) => unread.add((SyncKind.scan, _barcodeOf(e))));
     _country = _prefs.getString(_countryKey);
-    _clearPending = _prefs.getBool(_clearKey) ?? false;
+    if (_prefs.getString(_clearKey) != null) {
+      final clear = _readMap(_clearKey);
+      _clear = (
+        at: DateTime.parse(clear['at'] as String),
+        seen: clear['seen'] as int,
+      );
+    }
     _pending = (_prefs.getStringList(_pendingKey) ?? const []).toSet();
     _revs = {
       for (final MapEntry(:key, :value) in _readMap(_revsKey).entries)
@@ -92,6 +98,7 @@ class BasketStore extends ChangeNotifier {
   static const _cursorKey = 'sync_cursor_v2';
   static const _archiveAskedKey = 'archive_asked_v2';
   static const _clearKey = 'sync_clear_v2';
+  static const _deviceKey = 'sync_device_v2';
 
   // Written by app versions before sync v2. Read at the first sync of the
   // new version, then removed.
@@ -121,7 +128,12 @@ class BasketStore extends ChangeNotifier {
   late Map<String, int> _revs;
 
   bool _storageFull = false;
-  late bool _clearPending;
+
+  /// "Clear my data" that the account doesn't have yet: when it was pressed,
+  /// and the highest rev this device had seen then.
+  ({DateTime at, int seen})? _clear;
+
+  String? _device;
 
   List<BasketItem> get basket => List.unmodifiable(_basket);
 
@@ -323,9 +335,15 @@ class BasketStore extends ChangeNotifier {
   /// of the account: for signing out.
   Future<void> clearAll(
       {bool forgetAccount = false, bool inAccount = false}) async {
-    if (inAccount) _clearPending = true;
+    if (inAccount) {
+      _clear = (
+        at: DateTime.now().toUtc(),
+        seen: _revs.values.fold(syncCursor, max),
+      );
+    }
     if (forgetAccount) {
-      _clearPending = false;
+      _clear = null;
+      _device = null;
       _pending.clear();
       _revs.clear();
     } else if (_tracking) {
@@ -359,37 +377,66 @@ class BasketStore extends ChangeNotifier {
         _prefs.remove(_syncedKey),
         _prefs.remove(_savedStateKey),
         _prefs.remove(_clearKey),
+        _prefs.remove(_deviceKey),
       ],
     ]);
     // After the removals, which make room for it.
-    if (inAccount) {
+    if (_clear case final clear? when inAccount) {
       try {
-        await _save(_clearKey, true);
+        await _save(_clearKey,
+            jsonEncode({'at': clear.at.toIso8601String(), 'seen': clear.seen}));
       } on StorageFull {
-        // [_clearPending] holds it until the app is closed.
+        // [_clear] holds it until the app is closed.
         return;
       }
     }
   }
 
-  /// Whether "Clear my data" still has to reach the whole account
+  /// Whether "Clear my data" still has to reach the account
   /// (sync_clear in supabase/sync-v2.sql).
-  bool get clearPending => _clearPending;
+  bool get clearPending => _clear != null;
 
-  /// Takes in the account's rows after sync_clear, all of them deleted. What
-  /// was added here since clearing stays pending, on top of the new revs, so
-  /// the next push keeps it.
+  /// What the pending "Clear my data" removes from the account.
+  ClearScope? get clearScope {
+    final clear = _clear;
+    if (clear == null) return null;
+    final age = DateTime.now().toUtc().difference(clear.at);
+    return ClearScope(seen: clear.seen, age: age, device: deviceId);
+  }
+
+  /// A random name for this device, sent with its changes. Without room to
+  /// store it, it lasts until the app is closed.
+  String get deviceId {
+    if (_device != null) return _device!;
+    var id = _prefs.getString(_deviceKey);
+    if (id == null) {
+      final random = Random.secure();
+      id = [
+        for (var i = 0; i < 4; i++)
+          random.nextInt(1 << 32).toRadixString(16).padLeft(8, '0')
+      ].join();
+      _save(_deviceKey, id).ignore();
+    }
+    return _device = id;
+  }
+
+  /// Takes in the rows that sync_clear deleted. What was added here since
+  /// clearing stays pending, on top of the new revs, so the next push keeps
+  /// it. sync_clear stands for the deletions made here up to now, so they are
+  /// not sent: they could remove what another device saved after the clear.
   Future<void> applyCleared(List<SyncEntry> rows) async {
     final dirty = <String>{};
     for (final r in rows) {
       _revs[r.id] = r.rev;
-      if (_localValue(r.kind, r.key) == null) {
-        _pending.remove(r.id);
-      } else if (!_pending.contains(r.id)) {
+      if (_localValue(r.kind, r.key) != null && !_pending.contains(r.id)) {
         _setLocal(r.kind, r.key, null, dirty);
       }
     }
-    _clearPending = false;
+    _pending.removeWhere((id) {
+      final (kind, key) = _parseId(id);
+      return kind == null || _localValue(kind, key) == null;
+    });
+    _clear = null;
     if (dirty.isNotEmpty) notifyListeners();
     // Without the revs on disk, the next start must clear again.
     if (await _persist(dirty, ledgerFirst: false)) {
@@ -413,7 +460,7 @@ class BasketStore extends ChangeNotifier {
   int get syncCursor => _prefs.getInt(_cursorKey) ?? 0;
 
   /// Whether some rows changed here and the account doesn't have them yet.
-  bool get hasPendingChanges => _pending.isNotEmpty || _clearPending;
+  bool get hasPendingChanges => _pending.isNotEmpty || clearPending;
 
   /// Whether this device has changes that the account doesn't have yet.
   bool get hasUnsavedChanges {
@@ -478,7 +525,7 @@ class BasketStore extends ChangeNotifier {
       if (kind == null || (value == null && base == null)) {
         dropped.add(id);
       } else {
-        changes.add(SyncChange(kind, key, value, base));
+        changes.add(SyncChange(kind, key, value, base, device: deviceId));
       }
     }
     if (dropped.isNotEmpty) {
@@ -542,14 +589,18 @@ class BasketStore extends ChangeNotifier {
       }
       final known = _revs[id];
       _revs[id] = r.rev;
-      // Our own write: the change here came after it.
-      if (known == r.rev) continue;
+      // Our own write, whether or not its answer arrived: the change here
+      // came after it.
+      if (known == r.rev || r.writer == deviceId) continue;
       final local = _localValue(r.kind, r.key);
+      // A deletion here of a row the year-end clearing emptied is still sent,
+      // so the server takes a deleted cart out of its year's total.
+      if (r.folded && local == null) continue;
       // Joining, what this device has counts as added after the account's
       // deletions. Otherwise both sides changed without knowing each other.
       final kept = first && known == null && r.value == null
           ? local
-          : resolveConcurrent(r.kind, r.value, local);
+          : resolveConcurrent(r.kind, r.value, local, folded: r.folded);
       if (sameJson(kept, r.value)) _pending.remove(id);
       _setLocal(r.kind, r.key, kept, dirty);
     }

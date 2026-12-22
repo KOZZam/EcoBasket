@@ -30,9 +30,10 @@ abstract class AccountBackend {
   /// only folds past years.
   Future<List<SyncEntry>> pushChanges(List<SyncChange> changes);
 
-  /// Marks every row of the account as deleted, in one step, rows this app
-  /// version can't read included. Returns those rows, with their new revs.
-  Future<List<SyncEntry>> clearAccount();
+  /// Marks the rows of the account that [scope] covers as deleted, in one
+  /// step, rows this app version can't read included. Returns those rows,
+  /// with their new revs.
+  Future<List<SyncEntry>> clearAccount(ClearScope scope);
 }
 
 /// Signing out now would lose changes that only this device has.

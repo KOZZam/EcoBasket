@@ -43,6 +43,12 @@ class NetBackend extends FakeBackend {
   }
 
   @override
+  Future<List<SyncEntry>> clearAccount() async {
+    _net();
+    return super.clearAccount();
+  }
+
+  @override
   Future<void> deleteAccount() async {
     _net();
     await super.deleteAccount();
@@ -312,27 +318,46 @@ void main() {
     expect(names(other.state.basket), ['Pear']);
   });
 
-  test('one-bad-local-scan-empties-account', () async {
-    final store = await freshStore();
-    final prefs = await SharedPreferences.getInstance();
-    final backend = NetBackend();
-    await open(store, backend).verifyCode(mail, code);
-    await store.recordScan(pear);
-    await store.recordScan(apple);
-    await open(store, backend).start();
-    final before = backend.state.history.length;
-    // One of the two scans on this device can't be read.
-    final raw = jsonDecode(prefs.getString('scan_history_v1')!) as List;
-    (raw.first as Map)['scanned_at'] = null;
-    await prefs.setString('scan_history_v1', jsonEncode(raw));
-    final reopened = BasketStore(prefs);
-    final account = open(reopened, backend);
-    await account.start();
-    print('scans in account before: $before; after the app opens: '
-        '${backend.state.history.length}; on device: '
-        '${reopened.history.length}; status: ${account.status}');
-    expect(backend.state.history, isNotEmpty);
-  });
+  // With [fetched], the device has already fetched past its two scans, so no
+  // later fetch brings the unreadable one back.
+  for (final fetched in [false, true]) {
+    test(
+        'one-bad-local-scan-empties-account '
+        '(scans fetched again: ${!fetched})', () async {
+      final store = await freshStore();
+      final prefs = await SharedPreferences.getInstance();
+      final backend = NetBackend();
+      await open(store, backend).verifyCode(mail, code);
+      await store.recordScan(pear);
+      await store.recordScan(apple);
+      await open(store, backend).start();
+      if (fetched) await open(store, backend).start();
+      final before = backend.state.history.length;
+      final revs = {
+        for (final p in [apple, pear])
+          p.name: backend.table.rows['scan:${p.barcode}']!.rev
+      };
+      // One of the two scans on this device can't be read.
+      final raw = jsonDecode(prefs.getString('scan_history_v1')!) as List;
+      (raw.first as Map)['scanned_at'] = null;
+      await prefs.setString('scan_history_v1', jsonEncode(raw));
+      final reopened = BasketStore(prefs);
+      final account = open(reopened, backend);
+      await account.start();
+      print('scans in account before: $before; after the app opens: '
+          '${backend.state.history.length}; on device: '
+          '${reopened.history.length}; status: ${account.status}');
+      expect(backend.state.history, isNotEmpty);
+      // Apple's scan is the unreadable one. Both rows stay as they were.
+      expect(reopened.history.map((r) => r.product.name),
+          fetched ? ['Pear'] : ['Apple', 'Pear']);
+      for (final p in [apple, pear]) {
+        final row = backend.table.rows['scan:${p.barcode}']!;
+        expect(row.value, isNotNull, reason: p.name);
+        expect(row.rev, revs[p.name], reason: p.name);
+      }
+    });
+  }
 
   // ---- Added with sync v2 --------------------------------------------------
 

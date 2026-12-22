@@ -134,6 +134,10 @@ class AccountService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// "Clear my data": empties this device and, when signed in, the account.
+  /// Without a connection, the account is emptied at a later sync.
+  Future<void> clearData() => _store.clearAll(inAccount: signedIn);
+
   /// Deletes the account with everything in it, and this device's data.
   Future<void> deleteAccount() async {
     final wasListening = _listening;
@@ -187,6 +191,15 @@ class AccountService extends ChangeNotifier {
         }
         if (session != _session) return;
         await _store.setOwner(email);
+      }
+      // Before any fetch, and only once the rows here are this person's.
+      if (_store.clearPending) {
+        final cleared = await backend.clearAccount();
+        if (session != _session) return;
+        await (_applying = _store.applyCleared(cleared));
+        if (session != _session) return;
+      }
+      if (_needsPull) {
         if (!await _pull(backend, session)) return;
         _needsPull = false;
         final today = now();
@@ -198,7 +211,12 @@ class AccountService extends ChangeNotifier {
           if (!await _pull(backend, session)) return;
         }
       }
-      final changes = await _store.pendingChanges();
+      // Cleared during this round: the next one clears the account before it
+      // sends anything.
+      if (_store.clearPending) _again = true;
+      final changes = _store.clearPending
+          ? const <SyncChange>[]
+          : await _store.pendingChanges();
       if (changes.isNotEmpty) {
         final stored = await backend.pushChanges(changes);
         if (session != _session) return;

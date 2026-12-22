@@ -5,6 +5,7 @@ import 'package:ecobasket/main.dart';
 import 'package:ecobasket/models/basket.dart';
 import 'package:ecobasket/models/green_score.dart';
 import 'package:ecobasket/models/product.dart';
+import 'package:ecobasket/screens/cart_screen.dart';
 import 'package:ecobasket/services/account_backend.dart';
 import 'package:ecobasket/services/account_service.dart';
 import 'package:ecobasket/services/basket_store.dart';
@@ -12,6 +13,7 @@ import 'package:ecobasket/services/supabase_backend.dart';
 import 'package:ecobasket/services/sync_rules.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 // Comes with shared_preferences; only the in-memory store is used.
 // ignore: depend_on_referenced_packages
@@ -101,6 +103,9 @@ class FakeBackend implements AccountBackend {
     email = null;
     _changes.add(null);
   }
+
+  @override
+  Future<List<SyncEntry>> clearAccount() async => table.clear();
 
   @override
   Future<void> deleteAccount() async {
@@ -438,6 +443,31 @@ void main() {
     expect(store.basket, isEmpty);
   });
 
+  testWidgets('Settings: "Clear my data" empties the account too',
+      (tester) async {
+    tester.view.physicalSize = const Size(393, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = await freshStore();
+    final backend = FakeBackend();
+    // A row this version can't read, so the device never records it.
+    backend.table.write(SyncKind.scan, '9', {
+      'product': {'barcode': '9'}
+    });
+    final account = AccountService(store, backend);
+    await account.verifyCode('a@example.com', '123456');
+    await tester.pumpWidget(EcoBasketApp(store: store, account: account));
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear my data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+
+    expect(backend.table.rows['scan:9']!.value, isNull);
+    account.dispose();
+  });
+
   testWidgets('Settings: sign in with an emailed code', (tester) async {
     tester.view.physicalSize = const Size(393, 2400);
     tester.view.devicePixelRatio = 1;
@@ -553,6 +583,27 @@ void main() {
       account.dispose();
     });
 
+    testWidgets('when a finished cart cannot be saved', (tester) async {
+      final (store, storage) = await quotaDevice();
+      await store.add(apple);
+      await tester.pumpWidget(ChangeNotifierProvider.value(
+          value: store, child: const MaterialApp(home: CartScreen())));
+      storage.quota = storage.used + 5;
+
+      await tester.tap(find.text('FINISH SHOPPING'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save cart'));
+      await tester.pumpAndSettle();
+
+      expect(
+          find.descendant(
+              of: find.byType(SnackBar),
+              matching: find.textContaining('The cart couldn\'t be saved')),
+          findsOneWidget);
+      expect(store.basket, hasLength(1));
+      expect(store.savedCarts, isEmpty);
+    });
+
     testWidgets('when a past year cannot be folded, without signing in',
         (tester) async {
       final (store, storage) = await quotaDevice();
@@ -599,6 +650,12 @@ class _FlakyBackend extends FakeBackend {
     if (hang) await Completer<void>().future;
     if (failing) throw Exception('offline');
     return super.pushChanges(changes);
+  }
+
+  @override
+  Future<List<SyncEntry>> clearAccount() async {
+    if (failing) throw Exception('offline');
+    return super.clearAccount();
   }
 
   @override

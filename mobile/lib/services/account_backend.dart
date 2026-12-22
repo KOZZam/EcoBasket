@@ -29,6 +29,10 @@ abstract class AccountBackend {
   /// years. Returns the stored rows for the changed keys. With no changes it
   /// only folds past years.
   Future<List<SyncEntry>> pushChanges(List<SyncChange> changes);
+
+  /// Marks every row of the account as deleted, in one step, rows this app
+  /// version can't read included. Returns those rows, with their new revs.
+  Future<List<SyncEntry>> clearAccount();
 }
 
 /// Signing out now would lose changes that only this device has.

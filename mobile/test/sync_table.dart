@@ -48,6 +48,14 @@ class SyncTable {
     ];
   }
 
+  /// sync_clear(): every row is marked deleted, with a new rev.
+  List<SyncEntry> clear() {
+    for (final e in rows.values.toList()) {
+      write(e.kind, e.key, null);
+    }
+    return rows.values.toList();
+  }
+
   /// sync_archive().
   void archive() {
     final year = thisYear;

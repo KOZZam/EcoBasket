@@ -85,6 +85,8 @@ class Server {
       expect(q['order'], startsWith('rev.asc'));
       answer = json(
           [for (final e in mine.since(since, min(limit, maxRows))) _row(e)]);
+    } else if (r.method == 'POST' && name == 'sync_clear') {
+      answer = json([for (final e in mine.clear()) _row(e)]);
     } else if (r.method == 'POST' && name == 'sync_push') {
       final changes = [
         for (final c in (jsonDecode(r.body) as Map)['changes'] as List)
@@ -225,6 +227,9 @@ void main() {
     for (final c in carts) {
       server.table('a@x.at').write(SyncKind.cart, c['id'] as String, c);
     }
+    final badId = 'cart:${carts[1]['id']}';
+    final badRev = server.table('a@x.at').rows[badId]!.rev;
+    final badValue = jsonEncode(carts[1]);
     final account = AccountService(store, SupabaseBackend());
     await account.verifyCode('a@x.at', '123456');
     await store.add(apple);
@@ -235,7 +240,78 @@ void main() {
         '${store.savedCarts.length - 1} of 2; new cart in account: '
         '${server.table('a@x.at').rows['cart:${saved!.id}']?.value != null}');
     expect(store.savedCarts, hasLength(3));
+    // The unreadable cart's row stays in the account as it was.
+    final bad = server.table('a@x.at').rows[badId]!;
+    expect(bad.rev, badRev);
+    expect(jsonEncode(bad.value), badValue);
   });
+
+  for (final offline in [false, true]) {
+    test(
+        'clear-my-data-removes-unreadable-account-rows '
+        '(${offline ? 'offline, then online' : 'online'})', () async {
+      final store = await freshStore();
+      final prefs = await SharedPreferences.getInstance();
+      final mine = server.table('a@x.at');
+      // A scan and a cart this version can't read: their products have no
+      // name. The device never records them.
+      mine.write(SyncKind.scan, '9', {
+        'product': {'barcode': '9'}
+      });
+      mine.write(SyncKind.cart, 'bad', {
+        'id': 'bad',
+        'saved_at': '2026-05-01T10:00:00',
+        'items': [
+          {
+            'product': {'barcode': '9'}
+          }
+        ],
+      });
+      mine.write(SyncKind.basket, apple.barcode,
+          const BasketItem(product: apple).toJson());
+      final bens = server.table('ben@x.at')
+        ..write(SyncKind.basket, pear.barcode,
+            const BasketItem(product: pear).toJson());
+      final bensRow = bens.rows.values.single;
+      var account = AccountService(store, SupabaseBackend());
+      await account.verifyCode('a@x.at', '123456');
+      await settle();
+      expect(store.history, isEmpty);
+      expect(store.savedCarts, isEmpty);
+
+      server.offline = offline;
+      await account.clearData();
+      await settle();
+      expect(store.basket, isEmpty);
+      var after = store;
+      if (offline) {
+        expect(account.status, SyncStatus.failed);
+        expect(store.hasUnsavedChanges, isTrue);
+        // Added after clearing, so it must survive the clearing later on.
+        await store.add(pear);
+        account.dispose();
+        after = BasketStore(prefs);
+        server.offline = false;
+        account = AccountService(after, SupabaseBackend());
+        await account.start();
+        await settle();
+      }
+
+      expect(account.status, SyncStatus.synced);
+      expect(after.hasUnsavedChanges, isFalse);
+      expect([
+        for (final e in mine.rows.values)
+          if (e.value != null) e.id
+      ], [
+        if (offline) 'basket:${pear.barcode}'
+      ]);
+      expect(mine.rows, contains('scan:9'));
+      expect(mine.rows, contains('cart:bad'));
+      expect(after.basket.map((i) => i.product.name), [if (offline) 'Pear']);
+      expect(bens.rows.values.single, same(bensRow));
+      account.dispose();
+    });
+  }
 
   test('more-than-1000-carts', () async {
     final store = await freshStore();

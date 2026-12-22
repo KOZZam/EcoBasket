@@ -80,6 +80,15 @@ class SupabaseBackend implements AccountBackend {
     ];
   }
 
+  @override
+  Future<List<SyncEntry>> clearAccount() async {
+    final rows = await _client.rpc<List<dynamic>>('sync_clear');
+    return [
+      for (final r in rows)
+        if (_entry(r as Map<String, dynamic>) case final e?) e
+    ];
+  }
+
   /// One row as the server sends it. Null, and left out, when its kind or
   /// value isn't one this app version knows.
   static SyncEntry? _entry(Map<String, dynamic> row) {

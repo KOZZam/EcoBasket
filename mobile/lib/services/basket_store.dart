@@ -30,6 +30,7 @@ class BasketStore extends ChangeNotifier {
     _history = _readList(_historyKey, ScanRecord.fromJson,
         (e) => unread.add((SyncKind.scan, _barcodeOf(e))));
     _country = _prefs.getString(_countryKey);
+    _clearPending = _prefs.getBool(_clearKey) ?? false;
     _pending = (_prefs.getStringList(_pendingKey) ?? const []).toSet();
     _revs = {
       for (final MapEntry(:key, :value) in _readMap(_revsKey).entries)
@@ -90,6 +91,7 @@ class BasketStore extends ChangeNotifier {
   static const _revsKey = 'sync_revs_v2';
   static const _cursorKey = 'sync_cursor_v2';
   static const _archiveAskedKey = 'archive_asked_v2';
+  static const _clearKey = 'sync_clear_v2';
 
   // Written by app versions before sync v2. Read at the first sync of the
   // new version, then removed.
@@ -119,6 +121,7 @@ class BasketStore extends ChangeNotifier {
   late Map<String, int> _revs;
 
   bool _storageFull = false;
+  late bool _clearPending;
 
   List<BasketItem> get basket => List.unmodifiable(_basket);
 
@@ -314,10 +317,15 @@ class BasketStore extends ChangeNotifier {
 
   /// "Clear my data" (plan 2.4): removes the basket, saved carts, history,
   /// past years' totals and the country, here and, at the next sync, in the
-  /// account. With [forgetAccount], also whose data it was and what this
-  /// device knew of the account: for signing out.
-  Future<void> clearAll({bool forgetAccount = false}) async {
+  /// account. With [inAccount], for a signed-in person, the next sync also
+  /// removes the account's rows that this device never had ([clearPending]).
+  /// With [forgetAccount], also whose data it was and what this device knew
+  /// of the account: for signing out.
+  Future<void> clearAll(
+      {bool forgetAccount = false, bool inAccount = false}) async {
+    if (inAccount) _clearPending = true;
     if (forgetAccount) {
+      _clearPending = false;
       _pending.clear();
       _revs.clear();
     } else if (_tracking) {
@@ -350,8 +358,43 @@ class BasketStore extends ChangeNotifier {
         _prefs.remove(_changedKey),
         _prefs.remove(_syncedKey),
         _prefs.remove(_savedStateKey),
+        _prefs.remove(_clearKey),
       ],
     ]);
+    // After the removals, which make room for it.
+    if (inAccount) {
+      try {
+        await _save(_clearKey, true);
+      } on StorageFull {
+        // [_clearPending] holds it until the app is closed.
+        return;
+      }
+    }
+  }
+
+  /// Whether "Clear my data" still has to reach the whole account
+  /// (sync_clear in supabase/sync-v2.sql).
+  bool get clearPending => _clearPending;
+
+  /// Takes in the account's rows after sync_clear, all of them deleted. What
+  /// was added here since clearing stays pending, on top of the new revs, so
+  /// the next push keeps it.
+  Future<void> applyCleared(List<SyncEntry> rows) async {
+    final dirty = <String>{};
+    for (final r in rows) {
+      _revs[r.id] = r.rev;
+      if (_localValue(r.kind, r.key) == null) {
+        _pending.remove(r.id);
+      } else if (!_pending.contains(r.id)) {
+        _setLocal(r.kind, r.key, null, dirty);
+      }
+    }
+    _clearPending = false;
+    if (dirty.isNotEmpty) notifyListeners();
+    // Without the revs on disk, the next start must clear again.
+    if (await _persist(dirty, ledgerFirst: false)) {
+      await _prefs.remove(_clearKey);
+    }
   }
 
   // ---- Account sync -------------------------------------------------------
@@ -370,11 +413,11 @@ class BasketStore extends ChangeNotifier {
   int get syncCursor => _prefs.getInt(_cursorKey) ?? 0;
 
   /// Whether some rows changed here and the account doesn't have them yet.
-  bool get hasPendingChanges => _pending.isNotEmpty;
+  bool get hasPendingChanges => _pending.isNotEmpty || _clearPending;
 
   /// Whether this device has changes that the account doesn't have yet.
   bool get hasUnsavedChanges {
-    if (_pending.isNotEmpty) return true;
+    if (hasPendingChanges) return true;
     if (joined) return false;
     final synced = _legacySynced;
     if (synced != null) {
@@ -742,6 +785,8 @@ class BasketStore extends ChangeNotifier {
     try {
       if (value == null) {
         await _prefs.remove(key);
+      } else if (value is bool) {
+        await _prefs.setBool(key, value);
       } else if (value is String) {
         await _prefs.setString(key, value);
       } else {

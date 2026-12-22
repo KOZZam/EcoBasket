@@ -46,7 +46,7 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    await context.read<BasketStore>().clearAll();
+    await context.read<AccountService>().clearData();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Your data was removed from this phone.')),

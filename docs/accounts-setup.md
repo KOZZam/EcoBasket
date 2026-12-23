@@ -53,7 +53,9 @@ members of your Supabase team. For real users, use your Google mailbox:
 1. In your Google account for admin@acreative.at: turn on 2-Step Verification, then create an
    **App password** (Security › App passwords), named "Supabase".
 2. In Supabase: **Authentication › Emails › SMTP Settings › Enable custom SMTP**
-   - Sender email: `admin@acreative.at` (or an alias such as `noreply@acreative.at`, if you add one in Google)
+   - Sender email: `ecobasket@acreative.at`. This must be an alias of admin@acreative.at in Google
+     and added in Gmail under Settings › Accounts › Send mail as; otherwise Gmail sends from
+     admin@acreative.at instead.
    - Sender name: `EcoBasket`
    - Host `smtp.gmail.com`, port `465`, username `admin@acreative.at`, password: the app password.
 3. **Authentication › Rate Limits:** the defaults are fine to start.

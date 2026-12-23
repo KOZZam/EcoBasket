@@ -62,6 +62,8 @@ Thought experiment: launch as a web app at a subdomain of acreative.at instead o
   - Check: `flutter test` (sync_test.dart, sync_server_test.dart, account_test.dart, web_numbers_test.dart), the SQL on PGlite, and on 23 Dec 2026 the built site against the live database with the admin account: existing cart carried over, two windows combined their changes, a deletion stayed. That check found that sync failed in the browser only (`1 << 32` is 0 in JavaScript); fixed and rechecked. Database script run by you on 23 Dec 2026. Privacy policy section 3 updated 23 Dec 2026 (adviser to review).
 - [x] **W.15 Use less battery while scanning:** the barcode reader rests 200 ms after a frame without a barcode (it retried at once before), and the camera turns off under the product page and while the app is hidden, then on again when you come back. Patch in `mobile/third_party/mobile_scanner` (see its `ECOBASKET_PATCH.md`), camera handling in `scanner_screen.dart`.
   - Check: `flutter test` (scanner_power_test.dart). With a fake HD camera in the browser: 18 tries a second at 92% busy before, about 4 tries a second at 26% busy after, and none under the product page. Phone test by you on 23 Dec 2026: scanning quick, camera works.
+- [x] **W.16 Buttons work in the home-screen app:** on iPhone, the app added to the home screen read taps away from the buttons, because a see-through status bar gave the page a shorter area than the screen. The status bar is now a normal bar, and the page can't stay scrolled after the keyboard closes (`mobile/web/index.html`).
+  - Check: phone test by you on 23 Dec 2026 with a newly added home-screen icon: buttons respond. Old icons keep the bug until removed and added again.
 
 ## Phase 0: Prepare
 

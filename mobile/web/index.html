@@ -26,7 +26,10 @@
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- "default", not "black-translucent": with a see-through status bar, iOS
+       home-screen apps give the page a shorter viewport than the screen, so
+       taps land off the buttons. -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="EcoBasket">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
@@ -35,6 +38,11 @@
 
   <title>EcoBasket</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    /* The app draws the whole screen; the page itself never scrolls, so a
+       closing keyboard can't leave the app shifted against its taps. */
+    html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  </style>
 </head>
 <body style="background:#0C1739">
   <!-- Loading screen (Figma 1). The app draws over it once it has started. -->
@@ -52,6 +60,13 @@
       window.ecoInstallPrompt = null;
       window.ecoInstalled = true;
       window.dispatchEvent(new Event('ecoinstallchange'));
+    });
+  </script>
+  <script>
+    // iOS can leave the page scrolled after the keyboard closes, which moves
+    // the picture away from where taps are read. Put it back.
+    document.addEventListener('focusout', function () {
+      setTimeout(function () { window.scrollTo(0, 0); }, 50);
     });
   </script>
   <script src="flutter_bootstrap.js" async></script>

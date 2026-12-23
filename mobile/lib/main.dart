@@ -29,6 +29,8 @@ Future<void> main() async {
         .setBarcodeLibraryScriptUrl('vendor/zxing/zxing-0.19.1.min.js');
   }
   final store = await BasketStore.load();
+  // Early in a new year, the past year's carts become one total.
+  await store.archivePastYears();
   final account = AccountService(store, await _accountBackend());
   final install = InstallService(
       browserInstallDevice(), await SharedPreferences.getInstance());
@@ -59,10 +61,7 @@ Future<AccountBackend?> _accountBackend() async {
 /// keeps a copy in their account.
 class EcoBasketApp extends StatelessWidget {
   EcoBasketApp(
-      {super.key,
-      required this.store,
-      AccountService? account,
-      this.install})
+      {super.key, required this.store, AccountService? account, this.install})
       : account = account ?? AccountService(store, null);
 
   final BasketStore store;

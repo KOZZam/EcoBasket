@@ -18,6 +18,8 @@ Screen names are as of December 2026; Supabase sometimes moves things around.
 1. In the project, open **SQL Editor › New query**.
 2. Paste all of [`supabase/schema.sql`](../supabase/schema.sql) and click **Run**. It should say "Success. No rows returned".
 3. Check **Table Editor**: `user_state` and `saved_carts` exist, and both show "RLS enabled".
+4. Open another **New query**, paste all of [`supabase/sync-v2.sql`](../supabase/sync-v2.sql) and click **Run**. It should say "Success. No rows returned". **Run it before the new app version is published**, or syncing fails for signed-in people. Running it twice does no harm.
+5. Check **Table Editor**: `sync_entries` exists and shows "RLS enabled".
 
 ## 3. Sign-in by code
 
@@ -82,7 +84,7 @@ The privacy policy refers to it (Art. 28 GDPR). Keep the signed PDF in `private/
 - **Free plan:** 50,000 monthly active users and 500 MB of database, which is plenty.
   **A free project is paused after 7 days without any use**, and you can resume it from the
   dashboard. Once people use it daily, that doesn't happen. The Pro plan ($25 a month) never pauses.
-- **Requests for a copy of someone's data:** in Table Editor, filter `saved_carts` and `user_state`
+- **Requests for a copy of someone's data:** in Table Editor, filter `sync_entries`, `saved_carts` and `user_state`
   by the person's `user_id`, which you find under **Authentication › Users**. Export as CSV and
   email it within a month.
 - **Deleting a person on request:** Authentication › Users › … › Delete user. Their data goes with it.

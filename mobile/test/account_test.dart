@@ -1,25 +1,87 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:ecobasket/main.dart';
 import 'package:ecobasket/models/basket.dart';
 import 'package:ecobasket/models/green_score.dart';
 import 'package:ecobasket/models/product.dart';
+import 'package:ecobasket/screens/cart_screen.dart';
 import 'package:ecobasket/services/account_backend.dart';
 import 'package:ecobasket/services/account_service.dart';
 import 'package:ecobasket/services/basket_store.dart';
 import 'package:ecobasket/services/supabase_backend.dart';
+import 'package:ecobasket/services/sync_rules.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// Comes with shared_preferences; only the in-memory store is used.
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
-/// An account server in memory.
+import 'sync_server_test.dart' show QuotaStore;
+import 'sync_table.dart';
+
+/// The account's data as one snapshot, for describing an account in tests.
+class CloudData {
+  const CloudData({
+    this.basket = const [],
+    this.history = const [],
+    this.country,
+    this.changedAt,
+  });
+
+  final List<BasketItem> basket;
+  final List<ScanRecord> history;
+  final String? country;
+
+  /// Not used by sync v2; kept so the tests read as before.
+  final DateTime? changedAt;
+}
+
+/// An account server in memory, with the rows and rules of
+/// supabase/sync-v2.sql (see sync_table.dart).
 class FakeBackend implements AccountBackend {
   String? email;
   final _changes = StreamController<String?>.broadcast();
-  CloudData state = const CloudData();
-  final carts = <String, SavedCart>{};
+  final table = SyncTable();
+  late final carts = _Carts(table);
   int pushes = 0;
   bool deleted = false;
+
+  /// The account's basket, history and country.
+  CloudData get state => CloudData(
+        basket: [
+          for (final e in _live(SyncKind.basket)) BasketItem.fromJson(e)
+        ],
+        history: [for (final e in _live(SyncKind.scan)) ScanRecord.fromJson(e)],
+        country: _live(SyncKind.country).firstOrNull?['code'] as String?,
+      );
+
+  /// Another device makes the account's basket, history and country these.
+  set state(CloudData data) {
+    void replace(SyncKind kind, Map<String, Map<String, dynamic>> wanted) {
+      for (final e in table.rows.values.toList()) {
+        if (e.kind == kind && e.value != null && !wanted.containsKey(e.key)) {
+          table.write(kind, e.key, null);
+        }
+      }
+      wanted.forEach((key, value) => table.write(kind, key, value));
+    }
+
+    replace(SyncKind.basket,
+        {for (final i in data.basket) i.product.barcode: i.toJson()});
+    replace(SyncKind.scan,
+        {for (final r in data.history) r.product.barcode: r.toJson()});
+    replace(SyncKind.country, {
+      if (data.country case final c?) 'country': {'code': c}
+    });
+  }
+
+  Iterable<Map<String, dynamic>> _live(SyncKind kind) => [
+        for (final e in table.rows.values)
+          if (e.kind == kind && e.value != null) e.value!
+      ];
 
   @override
   String? get currentEmail => email;
@@ -43,37 +105,59 @@ class FakeBackend implements AccountBackend {
   }
 
   @override
+  Future<List<SyncEntry>> clearAccount(ClearScope scope) async =>
+      table.clear(scope);
+
+  @override
   Future<void> deleteAccount() async {
     deleted = true;
-    state = const CloudData();
-    carts.clear();
+    table.rows.clear();
     await signOut();
   }
 
   @override
-  Future<CloudData> pull() async => CloudData(
-        basket: state.basket,
-        history: state.history,
-        country: state.country,
-        changedAt: state.changedAt,
-        savedCarts: carts.values.toList(),
-      );
+  Future<SyncPage> pullChanges(int since, {required int limit}) async {
+    final rows = table.since(since, limit);
+    return SyncPage(rows, rows.lastOrNull?.rev);
+  }
 
   @override
-  Future<void> pushState(CloudData data) async {
+  Future<List<SyncEntry>> pushChanges(List<SyncChange> changes) async {
     pushes++;
-    state = data;
+    return table.push(changes);
+  }
+}
+
+/// The account's saved carts, by id, as a map that writes rows.
+class _Carts extends MapBase<String, SavedCart> {
+  _Carts(this._table);
+  final SyncTable _table;
+
+  @override
+  SavedCart? operator [](Object? key) {
+    final v = _table.rows[SyncEntry.idOf(SyncKind.cart, '$key')]?.value;
+    return v == null ? null : SavedCart.fromJson(v);
   }
 
   @override
-  Future<void> upsertCarts(List<SavedCart> list) async {
-    for (final c in list) {
-      carts[c.id] = c;
-    }
-  }
+  void operator []=(String key, SavedCart value) =>
+      _table.write(SyncKind.cart, key, value.toJson());
 
   @override
-  Future<void> deleteCarts(List<String> ids) async => ids.forEach(carts.remove);
+  void clear() => keys.toList().forEach(remove);
+
+  @override
+  Iterable<String> get keys => [
+        for (final e in _table.rows.values)
+          if (e.kind == SyncKind.cart && e.value != null) e.key
+      ];
+
+  @override
+  SavedCart? remove(Object? key) {
+    final old = this[key];
+    if (old != null) _table.write(SyncKind.cart, '$key', null);
+    return old;
+  }
 }
 
 const apple = Product(barcode: '1', name: 'Apple', greenScore: GreenScore.a);
@@ -360,6 +444,31 @@ void main() {
     expect(store.basket, isEmpty);
   });
 
+  testWidgets('Settings: "Clear my data" empties the account too',
+      (tester) async {
+    tester.view.physicalSize = const Size(393, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = await freshStore();
+    final backend = FakeBackend();
+    // A row this version can't read, so the device never records it.
+    backend.table.write(SyncKind.scan, '9', {
+      'product': {'barcode': '9'}
+    });
+    final account = AccountService(store, backend);
+    await account.verifyCode('a@example.com', '123456');
+    await tester.pumpWidget(EcoBasketApp(store: store, account: account));
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear my data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+
+    expect(backend.table.rows['scan:9']!.value, isNull);
+    account.dispose();
+  });
+
   testWidgets('Settings: sign in with an emailed code', (tester) async {
     tester.view.physicalSize = const Size(393, 2400);
     tester.view.devicePixelRatio = 1;
@@ -435,6 +544,84 @@ void main() {
     });
   }
 
+  group('full browser storage is said in Settings', () {
+    final message = find.textContaining('storage for EcoBasket is full');
+
+    /// A device whose storage can be filled by lowering the quota.
+    Future<(BasketStore, QuotaStore)> quotaDevice() async {
+      final storage = QuotaStore();
+      SharedPreferences.resetStatic();
+      SharedPreferencesStorePlatform.instance = storage;
+      return (await BasketStore.load(), storage);
+    }
+
+    Future<void> openSettings(
+        WidgetTester tester, BasketStore store, AccountService account) async {
+      // Tall, so the whole Settings list is built.
+      tester.view.physicalSize = const Size(393, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(EcoBasketApp(store: store, account: account));
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('when rows from the account cannot be stored', (tester) async {
+      final (store, storage) = await quotaDevice();
+      final backend = FakeBackend();
+      final account = AccountService(store, backend);
+      await account.verifyCode('a@example.com', '123456');
+      await openSettings(tester, store, account);
+      expect(message, findsNothing);
+
+      // Another device saves a cart; this one has no room for it.
+      storage.quota = storage.used + 5;
+      backend.carts['old'] = cart('old', DateTime(2026, 11, 1));
+      await account.retry();
+      await tester.pumpAndSettle();
+
+      expect(message, findsOneWidget);
+      account.dispose();
+    });
+
+    testWidgets('when a finished cart cannot be saved', (tester) async {
+      final (store, storage) = await quotaDevice();
+      await store.add(apple);
+      await tester.pumpWidget(ChangeNotifierProvider.value(
+          value: store, child: const MaterialApp(home: CartScreen())));
+      storage.quota = storage.used + 5;
+
+      await tester.tap(find.text('FINISH SHOPPING'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save cart'));
+      await tester.pumpAndSettle();
+
+      expect(
+          find.descendant(
+              of: find.byType(SnackBar),
+              matching: find.textContaining('The cart couldn\'t be saved')),
+          findsOneWidget);
+      expect(store.basket, hasLength(1));
+      expect(store.savedCarts, isEmpty);
+    });
+
+    testWidgets('when a past year cannot be folded, without signing in',
+        (tester) async {
+      final (store, storage) = await quotaDevice();
+      await store.add(apple);
+      await store.saveCart(now: DateTime(2025, 5, 1));
+      storage.quota = storage.used + 5;
+      await store.archivePastYears(now: DateTime(2026, 1, 2));
+      expect(store.savedCarts, hasLength(1));
+      final account = AccountService(store, FakeBackend());
+
+      await openSettings(tester, store, account);
+
+      expect(find.text('Sign in'), findsOneWidget);
+      expect(message, findsOneWidget);
+    });
+  });
+
   testWidgets('without an account server there is no account option',
       (tester) async {
     final store = await freshStore();
@@ -444,6 +631,7 @@ void main() {
 }
 
 class _FlakyBackend extends FakeBackend {
+  /// No connection: fetching and saving fail.
   bool failing = true;
 
   /// Saves never finish, as on a very bad connection.
@@ -451,17 +639,24 @@ class _FlakyBackend extends FakeBackend {
   Completer<void>? slowPull;
 
   @override
-  Future<CloudData> pull() async {
-    final data = await super.pull();
+  Future<SyncPage> pullChanges(int since, {required int limit}) async {
+    if (failing) throw Exception('offline');
+    final page = await super.pullChanges(since, limit: limit);
     await slowPull?.future;
-    return data;
+    return page;
   }
 
   @override
-  Future<void> pushState(CloudData data) async {
+  Future<List<SyncEntry>> pushChanges(List<SyncChange> changes) async {
     if (hang) await Completer<void>().future;
     if (failing) throw Exception('offline');
-    await super.pushState(data);
+    return super.pushChanges(changes);
+  }
+
+  @override
+  Future<List<SyncEntry>> clearAccount(ClearScope scope) async {
+    if (failing) throw Exception('offline');
+    return super.clearAccount(scope);
   }
 
   @override

@@ -46,7 +46,7 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    await context.read<BasketStore>().clearAll();
+    await context.read<AccountService>().clearData();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Your data was removed from this phone.')),
@@ -129,6 +129,15 @@ class ProfileScreen extends StatelessWidget {
               ),
             ],
             const _AccountSection(),
+            if (context.watch<BasketStore>().storageFull) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Your browser\'s storage for EcoBasket is full, so not '
+                'everything could be kept on this phone. Deleting saved carts '
+                'makes room.',
+                style: AppText.small.copyWith(color: AppColors.errorText),
+              ),
+            ],
             const _InstallSection(),
             const SizedBox(height: 28),
             const Text('Your data', style: AppText.section),

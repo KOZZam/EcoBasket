@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../models/basket.dart';
 import 'account_backend.dart';
-import 'basket_store.dart';
+import 'sync_rules.dart';
 
-/// Accounts with Supabase: sign-in by emailed code, data in the tables of
-/// supabase/schema.sql. Row level security keeps each person to their rows.
+/// Accounts with Supabase: sign-in by emailed code, data in the
+/// sync_entries table of supabase/sync-v2.sql. Row level security keeps each
+/// person to their rows.
 class SupabaseBackend implements AccountBackend {
   /// People sign in with a code only. Without this, a link made by a stranger
   /// could sign them in to the stranger's account, and the app would save
@@ -18,8 +18,6 @@ class SupabaseBackend implements AccountBackend {
 
   SupabaseClient get _client => Supabase.instance.client;
   GoTrueClient get _auth => _client.auth;
-
-  String get _userId => _auth.currentUser!.id;
 
   @override
   String? get currentEmail => _auth.currentUser?.email;
@@ -58,46 +56,55 @@ class SupabaseBackend implements AccountBackend {
   }
 
   @override
-  Future<CloudData> pull() async {
-    final state = await _client.from('user_state').select().maybeSingle();
-    final carts = await _client.from('saved_carts').select();
-    return CloudData(
-      basket: [
-        for (final i in (state?['basket'] as List?) ?? const [])
-          BasketItem.fromJson(i as Map<String, dynamic>)
-      ],
-      history: [
-        for (final r in (state?['history'] as List?) ?? const [])
-          ScanRecord.fromJson(r as Map<String, dynamic>)
-      ],
-      country: state?['country'] as String?,
-      changedAt: DateTime.tryParse(state?['updated_at'] as String? ?? ''),
-      savedCarts: [for (final c in carts) SavedCart.fromJson(c)],
-    );
+  Future<SyncPage> pullChanges(int since, {required int limit}) async {
+    final rows = await _client
+        .from('sync_entries')
+        .select('kind,key,value,rev,writer,folded')
+        .gt('rev', since)
+        .order('rev', ascending: true)
+        .limit(limit);
+    return SyncPage([
+      for (final r in rows)
+        if (_entry(r) case final e?) e
+    ], rows.isEmpty ? null : (rows.last['rev'] as num).toInt());
   }
 
   @override
-  Future<void> pushState(CloudData data) => _client.from('user_state').upsert({
-        'user_id': _userId,
-        'basket': [for (final i in data.basket) i.toJson()],
-        'history': [for (final r in data.history) r.toJson()],
-        'country': data.country,
-        'updated_at':
-            (data.changedAt ?? DateTime.now()).toUtc().toIso8601String(),
-      });
-
-  @override
-  Future<void> upsertCarts(List<SavedCart> carts) async {
-    if (carts.isEmpty) return;
-    await _client.from('saved_carts').upsert([
-      for (final c in carts) {...c.toJson(), 'user_id': _userId}
-    ]);
+  Future<List<SyncEntry>> pushChanges(List<SyncChange> changes) async {
+    final rows = await _client.rpc<List<dynamic>>('sync_push', params: {
+      'changes': [for (final c in changes) c.toJson()]
+    });
+    return [
+      for (final r in rows)
+        if (_entry(r as Map<String, dynamic>) case final e?) e
+    ];
   }
 
   @override
-  Future<void> deleteCarts(List<String> ids) async {
-    if (ids.isEmpty) return;
-    await _client.from('saved_carts').delete().inFilter('id', ids);
+  Future<List<SyncEntry>> clearAccount(ClearScope scope) async {
+    final rows = await _client.rpc<List<dynamic>>('sync_clear', params: {
+      'seen': scope.seen,
+      'age': scope.age.inMicroseconds / Duration.microsecondsPerSecond,
+      'device': scope.device,
+    });
+    return [
+      for (final r in rows)
+        if (_entry(r as Map<String, dynamic>) case final e?) e
+    ];
+  }
+
+  /// One row as the server sends it. Null, and left out, when its kind or
+  /// value isn't one this app version knows.
+  static SyncEntry? _entry(Map<String, dynamic> row) {
+    final kind = SyncKind.values.asNameMap()[row['kind']];
+    final value = row['value'];
+    if (kind == null || (value != null && value is! Map<String, dynamic>)) {
+      debugPrint('Skipped an account row: ${row['kind']} ${row['key']}');
+      return null;
+    }
+    return SyncEntry(kind, row['key'] as String, value as Map<String, dynamic>?,
+        (row['rev'] as num).toInt(),
+        writer: row['writer'] as String?, folded: row['folded'] != null);
   }
 
   /// Turns Supabase's errors into short messages.

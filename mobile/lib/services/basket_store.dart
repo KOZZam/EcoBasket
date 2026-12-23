@@ -10,6 +10,10 @@ import '../models/product.dart';
 import 'device_location.dart';
 import 'sync_rules.dart';
 
+/// The largest bound Random.nextInt accepts: 2^32. Written as a number, because
+/// `1 << 32` is 0 in a web browser, where shifts work on 32 bits.
+const _idSpan = 0x100000000;
+
 /// Keeps the basket, saved carts and scan history on the phone (plan 2.1).
 ///
 /// When the person signs in, [AccountService] keeps it the same as their
@@ -304,7 +308,7 @@ class BasketStore extends ChangeNotifier {
       final key =
           _yearTotals.keys.firstWhere((k) => k.startsWith('${c.savedAt.year}/'),
               orElse: () => '${c.savedAt.year}/'
-                  '${Random().nextInt(1 << 32).toRadixString(16)}');
+                  '${Random().nextInt(_idSpan).toRadixString(16)}');
       final grades = Map<String, dynamic>.of(
           (_yearTotals[key]?['grades'] as Map<String, dynamic>?) ?? {});
       for (final MapEntry(:key, :value)
@@ -413,7 +417,7 @@ class BasketStore extends ChangeNotifier {
       final random = Random.secure();
       id = [
         for (var i = 0; i < 4; i++)
-          random.nextInt(1 << 32).toRadixString(16).padLeft(8, '0')
+          random.nextInt(_idSpan).toRadixString(16).padLeft(8, '0')
       ].join();
       _save(_deviceKey, id).ignore();
     }

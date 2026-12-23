@@ -153,6 +153,11 @@ final class ZXingBarcodeReader extends BarcodeReader {
       _createReaderHints(formats),
       detectionTimeoutMs,
     );
+    // EcoBasket patch: rest 200 ms after a frame without a barcode. ZXing
+    // tries again at once by default, which keeps the processor fully busy
+    // and drains the battery. About four tries a second still finds a
+    // barcode held in the frame within half a second.
+    _reader!.timeBetweenDecodingAttempts = 200;
 
     await _prepareVideoElement(videoElement, videoStream);
   }

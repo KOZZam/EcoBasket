@@ -19,6 +19,12 @@ extension type ZXingBrowserMultiFormatReader._(JSObject _) implements JSObject {
     int timeBetweenScansMillis,
   );
 
+  /// The pause in milliseconds after a frame without a barcode. ZXing's
+  /// default is 0: it tries again at once.
+  ///
+  /// EcoBasket patch.
+  external set timeBetweenDecodingAttempts(int value);
+
   /// Attach a [MediaStream] to a [HTMLVideoElement].
   ///
   /// This function accepts a [MediaStream] and a [HTMLVideoElement] as arguments,

@@ -82,7 +82,8 @@ class _Problem extends _Bubble {
   final String message;
 }
 
-class _ScannerScreenState extends State<ScannerScreen> {
+class _ScannerScreenState extends State<ScannerScreen>
+    with WidgetsBindingObserver {
   // Food barcodes only: looking for fewer formats makes each try faster,
   // so the scanner gets more chances at a tilted barcode.
   final MobileScannerController controller = MobileScannerController(
@@ -100,8 +101,66 @@ class _ScannerScreenState extends State<ScannerScreen> {
   _Bubble _bubble = const _Hint();
   Timer? _bubbleTimer;
 
+  // The camera and its barcode reader use more power than anything else in
+  // the app, so they run only while the person sees the scanner: not under
+  // the product page, and not while the app is in the background.
+  bool _covered = false;
+  bool _away = false;
+  Future<void> _camera = Future.value();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Not on "inactive": on the web that also comes with the camera
+    // permission prompt.
+    switch (state) {
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        _away = true;
+      case AppLifecycleState.resumed:
+        _away = false;
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.detached:
+        return;
+    }
+    _updateCamera();
+  }
+
+  /// Starts or stops the camera to match [_covered] and [_away], one change
+  /// at a time. Before the camera has started once, the scanner starts it
+  /// itself.
+  void _updateCamera() {
+    _camera = _camera.then((_) async {
+      if (!mounted || !controller.value.isInitialized) return;
+      try {
+        if (_covered || _away) {
+          await controller.stop();
+        } else {
+          await controller.start();
+        }
+      } catch (_) {
+        // The camera's own error message shows on the screen.
+      }
+    });
+  }
+
+  /// Opens [route] over the scanner, with the camera off until it closes.
+  Future<void> _cover(Route<void> route) async {
+    _covered = true;
+    _updateCamera();
+    await Navigator.push(context, route);
+    _covered = false;
+    if (mounted) _updateCamera();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _bubbleTimer?.cancel();
     controller.dispose();
     if (widget.service == null) _openFoodFacts.close();
@@ -151,11 +210,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
       if (!mounted) return;
       _bubbleTimer?.cancel();
       setState(() => _bubble = const _Hint());
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (context) => ProductDetailScreen(product: product)),
-      );
+      unawaited(_cover(MaterialPageRoute(
+          builder: (context) => ProductDetailScreen(product: product))));
     } catch (e) {
       if (e is ProductNotFound) VisitCounter.count(VisitEvent.productNotFound);
       if (!mounted) return;

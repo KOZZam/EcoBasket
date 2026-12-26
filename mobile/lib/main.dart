@@ -79,7 +79,9 @@ class EcoBasketApp extends StatelessWidget {
         ChangeNotifierProvider<InstallService?>.value(value: install),
       ],
       child: MaterialApp(
-        title: 'EcoBasket',
+        // Replaces the title of web/index.html once the app runs, and search
+        // engines read it then, so the two must be the same.
+        title: 'EcoBasket: sustainable shopping and food impact scanner',
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
         builder: (context, child) =>

@@ -189,6 +189,9 @@ class _Footer extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          _FooterLink('How it works',
+              () => openLink(context, Links.about(), sameTab: true)),
+          const _Dot(),
           _FooterLink('Privacy policy',
               () => openLink(context, Links.privacyPolicy(), sameTab: true)),
           const _Dot(),

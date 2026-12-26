@@ -1,4 +1,5 @@
-/* Shared style of the legal pages (privacy.html, impressum.html), in the
+/* Shared style of the text pages (about, food-carbon-footprint, privacy,
+   impressum), in the
    EcoBasket colours and fonts of lib/theme/app_theme.dart. */
 @font-face { font-family: Chewy; src: url("assets/assets/fonts/Chewy-Regular.ttf"); font-display: swap; }
 @font-face { font-family: Poppins; src: url("assets/assets/fonts/Poppins-Regular.ttf"); font-display: swap; }
@@ -32,8 +33,9 @@ header::after {
   width: max(140%, 900px); height: 220px; border-radius: 50% 50% 0 0;
   background: linear-gradient(rgba(190, 230, 255, 0), var(--sky) 55%);
 }
-header img { position: relative; z-index: 1; }
-header img { width: 210px; max-width: 60vw; height: auto; }
+/* The logo leads to the homepage. */
+header a { position: relative; z-index: 1; display: inline-block; }
+header img { display: block; width: 210px; max-width: 60vw; height: auto; }
 
 nav.top { position: relative; max-width: 760px; margin: -70px auto 0; padding: 0 20px; }
 
@@ -69,6 +71,9 @@ h3 { font-size: 17px; margin: 22px 0 4px; }
 table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 14px; }
 th, td { text-align: left; vertical-align: top; padding: 10px; border-bottom: 1px solid #dde3ea; }
 th { background: var(--card); }
+table.small { min-width: 0; }
+
+li { margin-bottom: 6px; }
 
 address { font-style: normal; }
 

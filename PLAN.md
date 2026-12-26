@@ -64,6 +64,8 @@ Thought experiment: launch as a web app at a subdomain of acreative.at instead o
   - Check: `flutter test` (scanner_power_test.dart). With a fake HD camera in the browser: 18 tries a second at 92% busy before, about 4 tries a second at 26% busy after, and none under the product page. Phone test by you on 23 Dec 2026: scanning quick, camera works.
 - [x] **W.16 Buttons work in the home-screen app:** on iPhone, the app added to the home screen read taps away from the buttons, because a see-through status bar gave the page a shorter area than the screen. The status bar is now a normal bar, and the page can't stay scrolled after the keyboard closes (`mobile/web/index.html`).
   - Check: phone test by you on 23 Dec 2026 with a newly added home-screen icon: buttons respond. Old icons keep the bug until removed and added again.
+- [ ] **W.17 Be found in search and by AI assistants:** `noindex` removed from the app page, new pages `about.html` and `food-carbon-footprint.html`, titles, descriptions, structured data, `robots.txt`, `sitemap.xml` and `llms.txt`. The pages say that EcoBasket shows a grade, not kg CO₂ (D2). Publishing this ends the hidden test phase (You approve).
+  - Check: `flutter test` (web_pages_test.dart). After publishing (You): add the site to Google Search Console and Bing Webmaster Tools and send them the sitemap.
 
 ## Phase 0: Prepare
 

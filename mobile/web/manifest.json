@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#0C1739",
     "theme_color": "#0C1739",
-    "description": "Scan food barcodes and see their Green-Score from Open Food Facts.",
+    "description": "Free web app for sustainable shopping. Scan a food barcode, see its environmental score from A+ to F, and track how green your basket is.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

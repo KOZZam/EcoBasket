@@ -115,6 +115,22 @@ Read them as a funnel: visits, then `scan`, `product-found`, `add-to-basket`,
 `save-cart`. The code is in `mobile/lib/services/visit_counter.dart`.
 GoatCounter sends nothing from `localhost`.
 
+### Search engines and AI assistants
+
+The app draws its text on a canvas, which crawlers can't read. These files in
+`mobile/web/` hold the readable text:
+
+| File | Purpose |
+| --- | --- |
+| `index.html` | Title, description, structured data, and plain text for browsers without JavaScript |
+| `about.html` | What EcoBasket does, the Green-Score, questions and answers |
+| `food-carbon-footprint.html` | Guide to the personal carbon footprint of food, with sources |
+| `robots.txt`, `sitemap.xml`, `llms.txt` | Which pages to read, and a short summary |
+
+When a feature changes, update `about.html` and `llms.txt` too. The privacy
+policy and Impressum stay out of search results (`noindex`).
+`mobile/test/web_pages_test.dart` checks the pages.
+
 ## Project layout
 
 ```

@@ -93,6 +93,10 @@ class ProfileScreen extends StatelessWidget {
               style: AppText.label,
             ),
             TextLink(
+              text: 'How EcoBasket works',
+              onTap: () => openLink(context, Links.about(), sameTab: true),
+            ),
+            TextLink(
               text: 'How the Green-Score works',
               onTap: () => openLink(context, Links.greenScoreInfo),
             ),

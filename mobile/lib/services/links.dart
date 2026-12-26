@@ -38,7 +38,8 @@ class Links {
   /// Where the web app is published (task W.2).
   static const site = 'https://ecobasket.acreative.at/';
 
-  /// The legal pages in web/, next to the app on the same site.
+  /// The text pages in web/, next to the app on the same site.
+  static String about() => _sitePage('about.html');
   static String privacyPolicy() => _sitePage('privacy.html');
   static String impressum() => _sitePage('impressum.html');
 

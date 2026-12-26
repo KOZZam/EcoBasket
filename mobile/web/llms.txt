@@ -1,0 +1,28 @@
+# EcoBasket
+
+> EcoBasket is a free web app for sustainable food shopping. People scan a food
+> barcode and see the product's Green-Score, an environmental grade from A+ to F
+> calculated by Open Food Facts.
+
+## What it does
+- Scans food barcodes with the phone camera, or finds products by number or name
+- Shows the Green-Score (formerly Eco-Score), ingredients and nutrition facts
+- Suggests similar products with a better Green-Score, sold in the person's country
+- Keeps a basket and shows the share of products graded A+, A or B over time
+- In Austria, says which bin the packaging goes in
+
+## Good to know
+- It does not calculate a carbon footprint in kilograms of CO2. The Green-Score covers climate change and 15 other environmental impacts.
+- It runs in the browser. It is not in the App Store or on Google Play.
+- It is a non-commercial project without advertising. An account is optional.
+- The app is in English.
+- Product data comes from Open Food Facts (ODbL). EcoBasket is not a service of Open Food Facts.
+
+## Pages
+- [The app](https://ecobasket.acreative.at/)
+- [About EcoBasket](https://ecobasket.acreative.at/about.html): how it works, the Green-Score, questions and answers
+- [Food and your personal carbon footprint](https://ecobasket.acreative.at/food-carbon-footprint.html): a guide with sources
+- [Privacy policy](https://ecobasket.acreative.at/privacy.html)
+
+## Contact
+A. Creative, Vienna, Austria: admin@acreative.at

@@ -1,0 +1,6 @@
+# Search engines and AI assistants may read the whole site. The legal pages
+# ask not to be listed with a noindex tag of their own.
+User-agent: *
+Allow: /
+
+Sitemap: https://ecobasket.acreative.at/sitemap.xml
